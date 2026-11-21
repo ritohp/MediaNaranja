@@ -958,6 +958,17 @@ export default function MemoryCustomizer() {
                     Disfruta la experiencia Loveflix en vivo con tu música y fotos antes de confirmar tu pedido.
                   </p>
 
+                  <p className="text-[10px] text-zinc-500 text-center leading-relaxed">
+                    🔒 Tus fotos y audios son privados. Al continuar, declaras contar con el consentimiento de quienes aparecen en ellos conforme a nuestros{' '}
+                    <Link to="/terminos" target="_blank" className="underline hover:text-red-400 text-zinc-400">
+                      Términos
+                    </Link>{' '}
+                    y{' '}
+                    <Link to="/privacidad" target="_blank" className="underline hover:text-red-400 text-zinc-400">
+                      Aviso de Privacidad
+                    </Link>.
+                  </p>
+
                   <button
                     type="button"
                     onClick={() => setActiveTab('design')}

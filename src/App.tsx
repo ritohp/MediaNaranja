@@ -13,6 +13,9 @@ import SongPlayer from './pages/SongPlayer';
 import FatherLanding from './pages/FatherLanding';
 import CouplesLanding from './pages/CouplesLanding';
 import PublicGiftPlayer from './pages/PublicGiftPlayer';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import TermsOfService from './pages/TermsOfService';
+import Footer from './components/Footer';
 
 function App() {
   return (
@@ -37,10 +40,13 @@ function App() {
           <Route path="/personalizar-cuadro/:id" element={<MemoryCustomizer />} />
           <Route path="/escuchar/:id" element={<PublicGiftPlayer />} />
           <Route path="/loveflix/:id" element={<PublicGiftPlayer />} />
+          <Route path="/privacidad" element={<PrivacyPolicy />} />
+          <Route path="/terminos" element={<TermsOfService />} />
           
           {/* Catch-all route para evitar pantallas en blanco si la URL (ej. por Meta Ads) viene rota */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <Footer />
       </div>
     </Router>
   );

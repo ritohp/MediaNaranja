@@ -1088,6 +1088,12 @@ INSTRUCCIONES:
                     {isGeneratingDetailsPrompt ? <RefreshCw className="animate-spin" /> : <Sparkles />}
                     {isGeneratingDetailsPrompt ? "PREPARANDO..." : "SIGUIENTE PASO"}
                   </button>
+                  <p className="text-[10px] text-gray-400 text-center pt-1">
+                    🔒 Tus relatos son confidenciales y están protegidos conforme a nuestro{' '}
+                    <Link to="/privacidad" target="_blank" className="underline hover:text-naranja-600">
+                      Aviso de Privacidad
+                    </Link>.
+                  </p>
                 </div>
               </form>
             ) : formPhase === 'details' ? (
@@ -1361,11 +1367,21 @@ INSTRUCCIONES:
                   </div>
                 </div>
 
-                <div className="pt-6 md:pt-10 text-center">
+                <div className="pt-6 md:pt-10 text-center space-y-3">
                   <button type="submit" disabled={isGenerating} className="w-full flex items-center justify-center gap-3 px-6 md:px-8 py-5 md:py-6 bg-gradient-to-r from-naranja-500 to-naranja-600 text-white rounded-2xl md:rounded-2.5xl font-bold text-lg md:text-xl tracking-widest hover:brightness-110 transition-all shadow-xl disabled:opacity-50">
                     {isGenerating ? <RefreshCw className="animate-spin" /> : <Sparkles />}
                     <span>{isGenerating ? "ESCRIBIENDO LETRA..." : "COMPONER LETRA AHORA"}</span>
                   </button>
+                  <p className="text-[11px] text-gray-400 text-center leading-relaxed max-w-lg mx-auto">
+                    🔒 Al continuar, aceptas nuestros{' '}
+                    <Link to="/terminos" target="_blank" className="underline hover:text-naranja-600 font-medium text-gray-600">
+                      Términos de Servicio
+                    </Link>{' '}
+                    y autorizas el tratamiento de tus relatos conforme a nuestro{' '}
+                    <Link to="/privacidad" target="_blank" className="underline hover:text-naranja-600 font-medium text-gray-600">
+                      Aviso de Privacidad
+                    </Link>. Tus anécdotas son 100% confidenciales.
+                  </p>
                 </div>
               </form>
             )}

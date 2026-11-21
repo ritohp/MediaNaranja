@@ -330,12 +330,6 @@ export default function Home() {
             </button>
          </div>
       </section>
-
-      <footer className="py-16 text-center border-t border-gray-50">
-         <p className="text-[10px] font-black uppercase tracking-[0.5em] text-gray-300 font-outfit">
-           © 2026 Media Naranja • Masterpiece Studio
-         </p>
-      </footer>
     </div>
   );
 }
