@@ -99,6 +99,15 @@ export default function PublicGiftPlayer() {
         }
         if (memData.phone) setPhone(memData.phone);
         if (memData.product_type) setSelectedProduct(memData.product_type);
+
+        // Auto-sincronizar en base de datos si el creador es el administrador para pruebas reales entre dispositivos
+        if (currentUser?.email === 'ritohp@gmail.com' && memData.status !== 'paid') {
+          await supabase.from('memories').update({ status: 'paid' }).eq('id', memData.id);
+          memData.status = 'paid';
+          if (memData.song_id) {
+            await supabase.from('mn_songs').update({ is_paid: true }).eq('id', memData.song_id);
+          }
+        }
       }
 
       if (memData?.song_id) {

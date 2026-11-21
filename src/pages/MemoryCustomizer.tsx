@@ -410,7 +410,7 @@ export default function MemoryCustomizer() {
         shipping_address: JSON.stringify(shippingAddress),
         phone,
         style: 'loveflix',
-        status: 'pending_payment'
+        status: user?.email === 'ritohp@gmail.com' ? 'paid' : 'pending_payment'
       };
 
       const { error } = id
@@ -418,6 +418,10 @@ export default function MemoryCustomizer() {
         : await supabase.from('memories').insert({ id: targetId, ...payload });
 
       if (error) throw error;
+
+      if (user?.email === 'ritohp@gmail.com' && songId) {
+        await supabase.from('mn_songs').update({ is_paid: true }).eq('id', songId);
+      }
 
       setSaveSuccess(true);
       alert("¡Diseño guardado con éxito! Tu pedido ha sido registrado.");
@@ -495,7 +499,7 @@ export default function MemoryCustomizer() {
         shipping_address: JSON.stringify(shippingAddress),
         phone,
         style: 'loveflix',
-        status: 'pending_payment'
+        status: user?.email === 'ritohp@gmail.com' ? 'paid' : 'pending_payment'
       };
 
       if (masterUrl) {
@@ -507,6 +511,10 @@ export default function MemoryCustomizer() {
         : await supabase.from('memories').insert({ id: targetId, ...payload });
 
       if (error) throw error;
+
+      if (user?.email === 'ritohp@gmail.com' && songId) {
+        await supabase.from('mn_songs').update({ is_paid: true }).eq('id', songId);
+      }
 
       // Navegar inmediatamente a la mini página web en modo demo interactivo
       const isUpgrade = isUpgradeParam || !!selectedSong?.is_paid;
