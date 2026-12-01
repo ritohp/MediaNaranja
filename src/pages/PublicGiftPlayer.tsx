@@ -4,11 +4,13 @@ import {
   Play, Pause, Heart, Sparkles, Volume2, Music, Share2, 
   Copy, Check, X, ChevronLeft, ChevronRight, Lock, 
   ArrowLeft, ShieldCheck, Gift, CheckCircle2, ShoppingBag, Eye, Edit3,
-  MapPin, Loader2, Phone, Download
+  MapPin, Loader2, Phone, Download, Camera, Snowflake
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { supabase } from '../lib/supabase';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
+import { createDefaultVouchers } from '../config/loveflixThemes';
+import type { LoveflixTheme, LoveflixVoucher } from '../config/loveflixThemes';
 
 export default function PublicGiftPlayer() {
   const { id } = useParams();
@@ -65,6 +67,15 @@ export default function PublicGiftPlayer() {
   const [orderSavedSuccess, setOrderSavedSuccess] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
+  // Pantalla de Apertura: Sobre con Sello de Cera
+  const [envelopeOpened, setEnvelopeOpened] = useState(false);
+  const [envelopeOpening, setEnvelopeOpening] = useState(false);
+
+  // 3 Vales Interactivos (Rasca/Revela + Álbum Vivo sin login)
+  const [vouchers, setVouchers] = useState<LoveflixVoucher[]>([]);
+  const [uploadingVoucherId, setUploadingVoucherId] = useState<string | null>(null);
+  const [voucherFeedback, setVoucherFeedback] = useState<string | null>(null);
+
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
       setCurrentUser(user);
@@ -87,6 +98,11 @@ export default function PublicGiftPlayer() {
       if (memErr) throw memErr;
       if (memData) {
         setMemory(memData);
+        if (Array.isArray(memData.vouchers) && memData.vouchers.length > 0) {
+          setVouchers(memData.vouchers);
+        } else {
+          setVouchers(createDefaultVouchers());
+        }
         if (memData.shipping_address) {
           try {
             const parsed = typeof memData.shipping_address === 'string'
@@ -144,6 +160,9 @@ export default function PublicGiftPlayer() {
     currentUser.email === 'ritohp@gmail.com'
   );
 
+  const theme: LoveflixTheme = memory?.theme === 'christmas' ? 'christmas' : 'classic';
+  const isChristmas = theme === 'christmas';
+
   // Audio URL con fallback automático a la muestra romántica si el enlace temporal expiró (404/401)
   const [songAudioUrl, setSongAudioUrl] = useState<string>('/audio/love_song_sample.mp3');
   const voiceAudioUrl = memory?.voice_note_url || '';
@@ -183,20 +202,154 @@ export default function PublicGiftPlayer() {
     }
   };
 
-  // Auto-play de cortesía al cargar
-  useEffect(() => {
-    if (songAudioUrl && songAudioRef.current) {
-      const audio = songAudioRef.current;
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => setIsPlayingSong(true))
-          .catch(() => {
-            setIsPlayingSong(false);
-          });
+  // Abrir sobre con sello de cera y disparar la canción en automático (desbloquea autoplay en iOS/Android)
+  const handleOpenEnvelope = () => {
+    if (envelopeOpening) return;
+    setEnvelopeOpening(true);
+
+    if (songAudioRef.current) {
+      songAudioRef.current.play()
+        .then(() => setIsPlayingSong(true))
+        .catch(() => setIsPlayingSong(false));
+    }
+
+    setTimeout(() => {
+      setEnvelopeOpened(true);
+    }, 550);
+  };
+
+  // Comprimir imagen en cliente para subida rápida desde móvil
+  const compressVoucherImage = (file: File): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Formato de imagen inválido'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let { width, height } = img;
+          const MAX = 1200;
+          if (width > height && width > MAX) {
+            height *= MAX / width;
+            width = MAX;
+          } else if (height > MAX) {
+            width *= MAX / height;
+            height = MAX;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return reject(new Error('Error procesando imagen'));
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => (blob ? resolve(blob) : reject(new Error('Error comprimiendo imagen'))),
+            'image/jpeg',
+            0.84
+          );
+        };
+        img.src = e.target?.result as string;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Revelar un vale al tocarlo
+  const handleRevealVoucher = async (voucherId: string) => {
+    setVouchers((prev) =>
+      prev.map((v) => (v.id === voucherId ? { ...v, revealed: true } : v))
+    );
+
+    if (isPaid && memory?.id) {
+      try {
+        await supabase.rpc('update_memory_voucher', {
+          p_memory_id: memory.id,
+          p_voucher_id: voucherId,
+          p_revealed: true,
+        });
+      } catch (err) {
+        console.warn('Error syncing revealed voucher:', err);
       }
     }
-  }, [songAudioUrl]);
+  };
+
+  // Subir foto de recuerdo "✓ Cumplido" sin requerir login (solo recuerdos pagados)
+  const handleUploadVoucherPhoto = async (
+    voucherId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!isPaid) {
+      const checkoutEl = document.getElementById('checkout-section');
+      if (checkoutEl) {
+        checkoutEl.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        setShowUnlockModal(true);
+      }
+      return;
+    }
+
+    if (!memory?.id) return;
+    setUploadingVoucherId(voucherId);
+    setVoucherFeedback(null);
+
+    try {
+      const compressedBlob = await compressVoucherImage(file);
+      const storagePath = `voucher-proofs/${memory.id}/${voucherId}_${Date.now()}.jpg`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from('memories')
+        .upload(storagePath, compressedBlob, {
+          contentType: 'image/jpeg',
+          upsert: true,
+        });
+
+      if (uploadErr) throw uploadErr;
+
+      const { data: pubData } = supabase.storage
+        .from('memories')
+        .getPublicUrl(storagePath);
+
+      const photoUrl = pubData.publicUrl;
+
+      const { data: updatedVouchers, error: rpcErr } = await supabase.rpc(
+        'update_memory_voucher',
+        {
+          p_memory_id: memory.id,
+          p_voucher_id: voucherId,
+          p_revealed: true,
+          p_completed: true,
+          p_photo_url: photoUrl,
+        }
+      );
+
+      if (rpcErr) throw rpcErr;
+
+      if (Array.isArray(updatedVouchers) && updatedVouchers.length > 0) {
+        setVouchers(updatedVouchers);
+      } else {
+        const today = new Date().toISOString().slice(0, 10);
+        setVouchers((prev) =>
+          prev.map((v) =>
+            v.id === voucherId
+              ? { ...v, revealed: true, completed: true, photo_url: photoUrl, completed_at: today }
+              : v
+          )
+        );
+      }
+
+      setVoucherFeedback('¡Promesa sellada como cumplida en su álbum de recuerdos! ✨');
+      setTimeout(() => setVoucherFeedback(null), 4000);
+    } catch (err: any) {
+      console.error('Voucher photo upload error:', err);
+      alert('No se pudo guardar la foto del recuerdo: ' + (err.message || 'Intenta de nuevo'));
+    } finally {
+      setUploadingVoucherId(null);
+    }
+  };
 
   // Controles de Canción
   const togglePlaySong = () => {
@@ -507,7 +660,7 @@ export default function PublicGiftPlayer() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080808] text-white font-sans selection:bg-red-900 pb-28">
+    <div className="min-h-screen bg-[#080808] text-white font-sans selection:bg-red-900 pb-28 relative overflow-x-hidden">
       {/* Tipografías y animaciones */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&display=swap');
@@ -522,7 +675,146 @@ export default function PublicGiftPlayer() {
         .eq-bar-1 { animation: eqPulse 0.7s ease-in-out infinite; }
         .eq-bar-2 { animation: eqPulse 0.7s ease-in-out 0.2s infinite; }
         .eq-bar-3 { animation: eqPulse 0.7s ease-in-out 0.4s infinite; }
+        @keyframes snowFall {
+          0% { transform: translateY(-10vh) translateX(0px); opacity: 0; }
+          10% { opacity: 0.85; }
+          90% { opacity: 0.75; }
+          100% { transform: translateY(110vh) translateX(24px); opacity: 0; }
+        }
+        .snowflake {
+          position: fixed;
+          top: -10vh;
+          color: #ffffff;
+          pointer-events: none;
+          user-select: none;
+          z-index: 45;
+          animation-name: snowFall;
+          animation-timing-function: linear;
+          animation-iteration-count: infinite;
+          text-shadow: 0 0 8px rgba(255,255,255,0.6);
+        }
+        @keyframes waxPulse {
+          0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+          50% { transform: scale(1.06); box-shadow: 0 0 0 18px rgba(245, 158, 11, 0); }
+        }
+        .wax-seal-pulse {
+          animation: waxPulse 2.2s ease-in-out infinite;
+        }
       `}</style>
+
+      {/* CAPA DE NIEVE SUAVE PARA TEMA NAVIDAD */}
+      {isChristmas && (
+        <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden z-40">
+          {Array.from({ length: 24 }).map((_, i) => (
+            <span
+              key={i}
+              className="snowflake"
+              style={{
+                left: `${(i * 4.3) % 100}%`,
+                fontSize: `${8 + (i % 4) * 4}px`,
+                opacity: 0.35 + (i % 4) * 0.15,
+                animationDuration: `${8 + (i % 6) * 2.4}s`,
+                animationDelay: `${(i % 8) * -1.4}s`,
+              }}
+            >
+              ❄
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* PANTALLA DE APERTURA: SOBRE CON SELLO DE CERA (DESBLOQUEA AUDIO AUTOMÁTICO) */}
+      {!envelopeOpened && (
+        <div
+          className={`fixed inset-0 z-[90] flex flex-col items-center justify-center p-6 text-center transition-all duration-500 ${
+            envelopeOpening ? 'opacity-0 scale-110 pointer-events-none' : 'opacity-100 scale-100'
+          } ${
+            isChristmas
+              ? 'bg-gradient-to-b from-[#1a0507] via-[#0c0406] to-[#050505]'
+              : 'bg-gradient-to-b from-[#120406] via-[#080808] to-black'
+          }`}
+        >
+          {/* Fondo con foto difuminada */}
+          {memory.main_photo_url && (
+            <div
+              className="absolute inset-0 bg-cover bg-center filter blur-3xl opacity-25 scale-110 pointer-events-none"
+              style={{ backgroundImage: `url(${memory.main_photo_url})` }}
+            />
+          )}
+
+          <div className="relative z-10 max-w-md w-full space-y-6">
+            {/* Insignia superior */}
+            <div className="space-y-1.5">
+              <span className="text-[#E50914] text-3xl font-bebas tracking-widest block drop-shadow">
+                LOVEFLIX
+              </span>
+              {isChristmas && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[10px] font-black uppercase tracking-[0.2em]">
+                  <Snowflake size={12} /> Especial de Navidad 2026
+                </span>
+              )}
+            </div>
+
+            {/* SOBRE ELEGANTE CON SELLO DE CERA */}
+            <button
+              type="button"
+              onClick={handleOpenEnvelope}
+              className={`w-full relative rounded-3xl p-8 sm:p-10 border-2 shadow-[0_30px_80px_-15px_rgba(0,0,0,0.95)] overflow-hidden transition-transform active:scale-95 cursor-pointer group ${
+                isChristmas
+                  ? 'bg-gradient-to-br from-[#6b0f1a] via-[#4a0811] to-[#290409] border-amber-400/60'
+                  : 'bg-gradient-to-br from-[#23070b] via-[#140407] to-[#0d0d0d] border-red-600/50'
+              }`}
+            >
+              {/* Solapa triangular decorativa del sobre */}
+              <div
+                className="absolute top-0 inset-x-0 h-24 pointer-events-none opacity-35"
+                style={{
+                  background: isChristmas
+                    ? 'linear-gradient(155deg, transparent 49%, rgba(251,191,36,0.35) 50%, transparent 51%), linear-gradient(205deg, transparent 49%, rgba(251,191,36,0.35) 50%, transparent 51%)'
+                    : 'linear-gradient(155deg, transparent 49%, rgba(229,9,20,0.35) 50%, transparent 51%), linear-gradient(205deg, transparent 49%, rgba(229,9,20,0.35) 50%, transparent 51%)',
+                }}
+              />
+
+              <div className="relative z-10 flex flex-col items-center space-y-5">
+                <p className={`text-[11px] font-black uppercase tracking-[0.25em] ${
+                  isChristmas ? 'text-amber-300' : 'text-red-400'
+                }`}>
+                  {isChristmas ? '🎁 Tienes un regalo especial de Navidad' : '💌 Tienes una sorpresa muy especial'}
+                </p>
+
+                <div className="space-y-1">
+                  <p className="text-xs text-white/70">Para:</p>
+                  <h2 className="text-4xl sm:text-5xl font-script text-white drop-shadow-lg">
+                    {memory.recipient_name || memory.names || 'Mi Amor'}
+                  </h2>
+                  {memory.author_name && (
+                    <p className="text-xs text-white/75 pt-1">
+                      Con todo mi amor, <strong className="text-white">{memory.author_name}</strong>
+                    </p>
+                  )}
+                </div>
+
+                {/* SELLO DE CERA INTERACTIVO */}
+                <div className="pt-2">
+                  <div className={`w-20 h-20 rounded-full flex flex-col items-center justify-center border-4 shadow-2xl wax-seal-pulse transition-transform group-hover:scale-110 ${
+                    isChristmas
+                      ? 'bg-gradient-to-br from-amber-300 via-amber-500 to-amber-700 border-amber-200/80 text-red-950'
+                      : 'bg-gradient-to-br from-red-500 via-red-700 to-red-950 border-amber-300/70 text-amber-100'
+                  }`}>
+                    <Heart size={26} fill="currentColor" />
+                    <span className="text-[8px] font-black uppercase tracking-widest mt-0.5">Abrir</span>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-white/80 font-medium flex items-center gap-1.5 pt-1">
+                  <Volume2 size={13} className="text-amber-300" />
+                  <span>Toca el sello de cera para abrir y escuchar tu canción</span>
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* BARRA SUPERIOR PARA EL CREADOR */}
       {isCreator && (
@@ -589,7 +881,9 @@ export default function PublicGiftPlayer() {
       {/* CONTENEDOR PRINCIPAL: PÓSTER CINEMÁTICO VERTICAL LOVEFLIX */}
       {/* Mantiene la proporción alargada 1:1.414 idéntica a la plantilla de impresión para que las fotos verticales luzcan perfectas */}
       <section aria-label="Afiche Loveflix" className="w-full max-w-[560px] mx-auto px-3 sm:px-0 pt-4 sm:pt-6">
-        <div className="relative w-full aspect-[1/1.414] bg-black rounded-3xl overflow-hidden shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] border border-zinc-800/80 group">
+        <div className={`relative w-full aspect-[1/1.414] bg-black rounded-3xl overflow-hidden shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] border group ${
+          isChristmas ? 'border-amber-400/50 ring-1 ring-amber-400/20' : 'border-zinc-800/80'
+        }`}>
           
           {/* FOTO PRINCIPAL VERTICAL DE FONDO */}
           <div className="absolute inset-0">
@@ -647,13 +941,15 @@ export default function PublicGiftPlayer() {
           {/* CONTENIDO INFERIOR DEL AFICHE */}
           <div className="absolute inset-x-5 sm:inset-x-7 bottom-4 sm:bottom-6 z-20 flex flex-col justify-end space-y-2 sm:space-y-2.5">
             
-            {/* BADGE N PAREJAS */}
+            {/* BADGE N PAREJAS / ESPECIAL NAVIDAD */}
             <div className="flex items-center gap-2">
               <span className="bg-[#E50914] text-white font-black text-[9px] px-1.5 py-0.5 rounded-xs shadow-md leading-none">
                 N
               </span>
-              <span className="text-white/95 font-black text-[10px] tracking-[0.25em] uppercase drop-shadow">
-                PAREJAS • SERIE ORIGINAL
+              <span className={`font-black text-[10px] tracking-[0.25em] uppercase drop-shadow ${
+                isChristmas ? 'text-amber-300' : 'text-white/95'
+              }`}>
+                {isChristmas ? '🎄 ESPECIAL DE NAVIDAD • 2026' : 'PAREJAS • SERIE ORIGINAL'}
               </span>
             </div>
 
@@ -847,8 +1143,8 @@ export default function PublicGiftPlayer() {
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <h2 className="text-sm sm:text-base font-black uppercase tracking-wider text-white flex items-center gap-2">
-                <Sparkles size={16} className="text-red-500" />
-                Nuestros Mejores Momentos
+                <Sparkles size={16} className={isChristmas ? 'text-amber-400' : 'text-red-500'} />
+                {isChristmas ? 'Nuestros Momentos Favoritos del 2026' : 'Nuestros Mejores Momentos'}
               </h2>
               <span className="text-xs text-zinc-400 hidden sm:inline">
                 Toca cualquier foto para ampliarla
@@ -944,7 +1240,8 @@ export default function PublicGiftPlayer() {
               <div className="flex-1 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-amber-200 uppercase tracking-wider flex items-center gap-2">
-                    <Volume2 size={16} /> Mensaje de Voz Dedicado
+                    <Volume2 size={16} />
+                    {isChristmas ? 'Lo que quiero decirte antes de terminar el año' : 'Mensaje de Voz Dedicado'}
                   </h3>
                   <span className="text-xs text-zinc-400 font-mono">
                     {formatTime(voiceCurrentTime)} / {formatTime(voiceDuration)}
@@ -971,6 +1268,187 @@ export default function PublicGiftPlayer() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* 3 VALES & PROMESAS INTERACTIVOS (RASCA / REVELA + ÁLBUM VIVO) */}
+        {/* ============================================================== */}
+        {vouchers.length > 0 && (
+          <section
+            aria-label="Vales y Promesas"
+            className={`rounded-3xl p-6 sm:p-8 border shadow-2xl space-y-5 relative overflow-hidden ${
+              isChristmas
+                ? 'bg-gradient-to-br from-[#20090d] via-[#120b0c] to-[#140e06] border-amber-500/40'
+                : 'bg-gradient-to-br from-[#161012] via-[#111111] to-[#0c0c0c] border-zinc-800'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div>
+                <h2 className={`text-sm sm:text-base font-black uppercase tracking-wider flex items-center gap-2 ${
+                  isChristmas ? 'text-amber-300' : 'text-white'
+                }`}>
+                  <Gift size={16} className={isChristmas ? 'text-amber-400' : 'text-red-500'} />
+                  <span>{isChristmas ? '🎄 Nuestros Vales & Promesas 2027' : '🎟️ Nuestros Vales de Amor'}</span>
+                </h2>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Toca cada tarjeta dorada para revelar tu sorpresa. Cuando la cumplan juntos, suban su foto para coleccionarla aquí.
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-bold text-zinc-300">
+                {vouchers.filter((v) => v.completed).length} / {vouchers.length} cumplidos
+              </span>
+            </div>
+
+            {voucherFeedback && (
+              <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-xs font-bold text-center animate-in fade-in duration-300">
+                {voucherFeedback}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {vouchers.map((voucher, idx) => {
+                const isUploading = uploadingVoucherId === voucher.id;
+
+                // ESTADO 3: CUMPLIDO CON FOTO RECUERDO (POLAROID ÁLBUM VIVO)
+                if (voucher.completed && voucher.photo_url) {
+                  return (
+                    <div
+                      key={voucher.id}
+                      className="bg-white text-zinc-900 rounded-2xl p-2.5 pb-4 shadow-2xl flex flex-col justify-between space-y-2.5 relative group transform transition-transform hover:-translate-y-1"
+                    >
+                      <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-zinc-200 relative">
+                        <img
+                          src={voucher.photo_url}
+                          alt={voucher.title}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-600/95 text-white text-[9px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                          <Check size={10} /> Cumplido
+                        </div>
+                      </div>
+
+                      <div className="px-1 space-y-1">
+                        <p className="text-xs font-bold text-zinc-900 leading-snug">
+                          {voucher.icon} {voucher.title}
+                        </p>
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[10px] text-zinc-500 font-mono">
+                            {voucher.completed_at ? `✓ ${voucher.completed_at}` : '✓ Recuerdo guardado'}
+                          </span>
+                          <label className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer">
+                            {isUploading ? 'Subiendo...' : 'Cambiar foto'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              disabled={isUploading}
+                              onChange={(e) => handleUploadVoucherPhoto(voucher.id, e)}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // ESTADO 1: CUBIERTO (TOCA / RASCA PARA REVELAR)
+                if (!voucher.revealed) {
+                  return (
+                    <button
+                      key={voucher.id}
+                      type="button"
+                      onClick={() => handleRevealVoucher(voucher.id)}
+                      className={`rounded-2xl p-5 min-h-[185px] border-2 border-dashed flex flex-col items-center justify-center text-center space-y-3 transition-all active:scale-95 hover:scale-[1.02] cursor-pointer relative overflow-hidden group ${
+                        isChristmas
+                          ? 'bg-gradient-to-br from-amber-500/25 via-red-900/60 to-amber-700/20 border-amber-400/70 hover:border-amber-300'
+                          : 'bg-gradient-to-br from-red-950/70 via-zinc-900 to-amber-950/30 border-amber-500/50 hover:border-amber-400'
+                      }`}
+                    >
+                      <div className="w-12 h-12 rounded-full bg-amber-400/20 border border-amber-300/60 flex items-center justify-center text-amber-200 shadow-lg group-hover:scale-110 transition-transform">
+                        <Sparkles size={22} />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300 block">
+                          Vale Sorpresa #{idx + 1}
+                        </span>
+                        <p className="text-xs font-bold text-white">
+                          Toca para revelar tu promesa
+                        </p>
+                      </div>
+                    </button>
+                  );
+                }
+
+                // ESTADO 2: REVELADO (LISTO PARA CUMPLIR Y SUBIR FOTO SIN LOGIN)
+                return (
+                  <div
+                    key={voucher.id}
+                    className={`rounded-2xl p-5 min-h-[185px] border flex flex-col justify-between space-y-4 animate-in zoom-in-95 duration-300 ${
+                      isChristmas
+                        ? 'bg-gradient-to-b from-amber-950/40 to-zinc-950 border-amber-400/50'
+                        : 'bg-gradient-to-b from-zinc-900 to-black border-red-500/40'
+                    }`}
+                  >
+                    <div className="space-y-2 text-center">
+                      <span className="text-3xl block">{voucher.icon}</span>
+                      <span className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300 block">
+                        Vale #{idx + 1} Revelado
+                      </span>
+                      <p className="text-xs sm:text-sm font-bold text-white leading-snug">
+                        {voucher.title}
+                      </p>
+                    </div>
+
+                    <div className="pt-2">
+                      {isPaid ? (
+                        <label
+                          className={`w-full py-2.5 px-3 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md ${
+                            isUploading
+                              ? 'bg-zinc-800 text-zinc-400 cursor-wait'
+                              : isChristmas
+                                ? 'bg-amber-400 hover:bg-amber-300 text-black'
+                                : 'bg-white hover:bg-zinc-200 text-black'
+                          }`}
+                        >
+                          {isUploading ? (
+                            <>
+                              <Loader2 size={13} className="animate-spin" />
+                              <span>Guardando recuerdo...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Camera size={13} />
+                              <span>¡Lo cumplimos! Subir foto</span>
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            disabled={isUploading}
+                            onChange={(e) => handleUploadVoucherPhoto(voucher.id, e)}
+                          />
+                        </label>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const el = document.getElementById('checkout-section');
+                            if (el) el.scrollIntoView({ behavior: 'smooth' });
+                            else setShowUnlockModal(true);
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 font-bold text-[10px] flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <Lock size={12} />
+                          <span>Activa tu álbum para subir foto</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         {/* LETRA DE LA CANCIÓN */}

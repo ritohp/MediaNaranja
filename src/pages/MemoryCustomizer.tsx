@@ -10,6 +10,11 @@ import jsPDF from 'jspdf';
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '../lib/supabase';
 import VoiceRecorder from '../components/VoiceRecorder';
+import {
+  VOUCHER_PRESETS,
+  createDefaultVouchers,
+} from '../config/loveflixThemes';
+import type { LoveflixTheme, LoveflixVoucher } from '../config/loveflixThemes';
 
 export default function MemoryCustomizer() {
   const { id } = useParams();
@@ -17,9 +22,15 @@ export default function MemoryCustomizer() {
   const searchParams = new URLSearchParams(window.location.search);
   const songIdParam = searchParams.get('songId');
   const isUpgradeParam = searchParams.get('upgrade') === 'true';
+  const themeParam = searchParams.get('theme') === 'christmas' ? 'christmas' : 'classic';
 
   const [user, setUser] = useState<any>(null);
   const [loadingMemory, setLoadingMemory] = useState(true);
+
+  // Tema visual (Clásico vs Especial de Navidad) y 3 Vales Interactivos
+  const [theme, setTheme] = useState<LoveflixTheme>(themeParam);
+  const [vouchers, setVouchers] = useState<LoveflixVoucher[]>(createDefaultVouchers());
+  const [activeVoucherIdx, setActiveVoucherIdx] = useState<number>(0);
   
   // Canción vinculada
   const [songId, setSongId] = useState<string | null>(songIdParam || null);
@@ -244,6 +255,12 @@ export default function MemoryCustomizer() {
         setRecipientName(data.recipient_name || '');
         setProductType(data.product_type || 'digital_poster');
         setPhone(data.phone || '');
+        if (data.theme === 'christmas' || data.theme === 'classic') {
+          setTheme(data.theme);
+        }
+        if (Array.isArray(data.vouchers) && data.vouchers.length > 0) {
+          setVouchers(data.vouchers);
+        }
         if (data.shipping_address) {
           try {
             setShippingAddress(JSON.parse(data.shipping_address));
@@ -410,6 +427,8 @@ export default function MemoryCustomizer() {
         shipping_address: JSON.stringify(shippingAddress),
         phone,
         style: 'loveflix',
+        theme,
+        vouchers,
         status: user?.email === 'ritohp@gmail.com' ? 'paid' : 'pending_payment'
       };
 
@@ -499,6 +518,8 @@ export default function MemoryCustomizer() {
         shipping_address: JSON.stringify(shippingAddress),
         phone,
         style: 'loveflix',
+        theme,
+        vouchers,
         status: user?.email === 'ritohp@gmail.com' ? 'paid' : 'pending_payment'
       };
 
@@ -650,6 +671,52 @@ export default function MemoryCustomizer() {
             {/* PESTAÑA 1: DISEÑO Y FOTOS */}
             {activeTab === 'design' && (
               <div className="space-y-5 animate-in fade-in duration-300">
+                {/* SELECTOR DE TEMA / EDICIÓN */}
+                <div>
+                  <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
+                    Estilo de tu Experiencia Loveflix
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setTheme('classic')}
+                      className={`p-3 rounded-2xl border text-left transition-all ${
+                        theme === 'classic'
+                          ? 'bg-red-950/60 border-red-500 ring-2 ring-red-500/30 text-white shadow-lg'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-black uppercase tracking-wider">🎬 Clásico</span>
+                        {theme === 'classic' && <Check size={14} className="text-red-400" />}
+                      </div>
+                      <p className="text-[10px] text-zinc-400 leading-snug">
+                        Estilo serie romántica atemporal con sobre de apertura.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setTheme('christmas')}
+                      className={`p-3 rounded-2xl border text-left transition-all relative overflow-hidden ${
+                        theme === 'christmas'
+                          ? 'bg-gradient-to-br from-red-950/90 via-amber-950/40 to-zinc-950 border-amber-400 ring-2 ring-amber-400/30 text-white shadow-lg'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-amber-500/40'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-black uppercase tracking-wider text-amber-200">🎄 Navidad</span>
+                        <span className="px-1.5 py-0.5 bg-amber-500/20 border border-amber-400/50 text-amber-300 rounded text-[8px] font-black uppercase">
+                          Especial
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-zinc-300 leading-snug">
+                        Nieve suave, sobre navideño con sello de cera y resumen 2026.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
                 {/* SUBIDA DE FOTO PRINCIPAL */}
                 <div>
                   <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
@@ -936,6 +1003,86 @@ export default function MemoryCustomizer() {
                   onAudioSaved={(url) => setVoiceNoteUrl(url)}
                 />
 
+                {/* 3 VALES & PROMESAS INTERACTIVOS (ÁLBUM VIVO) */}
+                <div className={`rounded-2xl p-4 sm:p-5 border space-y-3.5 ${
+                  theme === 'christmas'
+                    ? 'bg-gradient-to-br from-amber-950/30 via-zinc-900 to-red-950/30 border-amber-500/30'
+                    : 'bg-zinc-900/90 border-zinc-800'
+                }`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                        <Gift size={14} />
+                        <span>{theme === 'christmas' ? '3 Vales & Promesas 2027' : '3 Vales de Amor Interactivos'}</span>
+                      </h4>
+                      <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                        Tu pareja tocará para revelar cada vale y podrá subir su foto cuando lo cumplan juntos.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 3 VALES EDITABLES */}
+                  <div className="space-y-2">
+                    {vouchers.map((v, idx) => (
+                      <div
+                        key={v.id}
+                        onClick={() => setActiveVoucherIdx(idx)}
+                        className={`flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer ${
+                          activeVoucherIdx === idx
+                            ? 'bg-zinc-950 border-amber-400/60 ring-1 ring-amber-400/30'
+                            : 'bg-zinc-950/60 border-zinc-800 hover:border-zinc-700'
+                        }`}
+                      >
+                        <span className="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-base shrink-0">
+                          {v.icon}
+                        </span>
+                        <input
+                          type="text"
+                          value={v.title}
+                          onFocus={() => setActiveVoucherIdx(idx)}
+                          onChange={(e) => {
+                            const next = [...vouchers];
+                            next[idx] = { ...next[idx], title: e.target.value };
+                            setVouchers(next);
+                          }}
+                          placeholder={`Vale #${idx + 1}...`}
+                          className="w-full bg-transparent text-xs text-white placeholder-zinc-500 outline-none font-medium"
+                        />
+                        <span className="text-[9px] font-black text-zinc-500 uppercase px-1.5 shrink-0">
+                          #{idx + 1}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* CHIPS DE SUGERENCIAS EN 1 CLIC */}
+                  <div className="pt-1">
+                    <p className="text-[10px] text-zinc-500 mb-2">
+                      Sugerencias rápidas (toca para aplicar al Vale #{activeVoucherIdx + 1}):
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {VOUCHER_PRESETS.map((preset, pIdx) => (
+                        <button
+                          key={pIdx}
+                          type="button"
+                          onClick={() => {
+                            const next = [...vouchers];
+                            next[activeVoucherIdx] = {
+                              ...next[activeVoucherIdx],
+                              icon: preset.icon,
+                              title: preset.title,
+                            };
+                            setVouchers(next);
+                          }}
+                          className="px-2.5 py-1 bg-zinc-950 hover:bg-amber-950/50 border border-zinc-800 hover:border-amber-500/40 rounded-full text-[10px] text-zinc-300 hover:text-amber-200 transition-colors"
+                        >
+                          {preset.icon} {preset.title.replace(/^Vale por\s+/i, '')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
                 {/* NAVEGACIÓN PASO 2 */}
                 <div className="pt-4 border-t border-zinc-800 space-y-3">
                   <button
@@ -987,14 +1134,18 @@ export default function MemoryCustomizer() {
         {/* ÁREA DE CAPTURA - PREVIEW EXACTO DEL DISEÑO LOVEFLIX */}
         <div className="xl:col-span-7 flex flex-col items-center sticky top-24">
           <div className="mb-3 flex items-center justify-between w-full max-w-[550px] text-xs font-bold text-zinc-400">
-            <span>Vista Previa del Arte (Proporción para Tapa MDF)</span>
-            <span className="text-red-500">Formato HD</span>
+            <span>Vista Previa de tu Lámina Digital (PDF 300 DPI)</span>
+            <span className={theme === 'christmas' ? 'text-amber-400' : 'text-red-500'}>
+              {theme === 'christmas' ? '🎄 Edición Navidad' : 'Formato HD'}
+            </span>
           </div>
 
           {/* CONTENEDOR DE CAPTURA HTML2CANVAS / HTML-TO-IMAGE */}
           <div 
             id="capture-area" 
-            className="w-full max-w-[550px] aspect-[1/1.414] bg-black relative overflow-hidden shadow-2xl rounded-sm select-none"
+            className={`w-full max-w-[550px] aspect-[1/1.414] bg-black relative overflow-hidden shadow-2xl rounded-sm select-none ${
+              theme === 'christmas' ? 'ring-2 ring-amber-400/50' : ''
+            }`}
           >
             {/* FONDO PRINCIPAL CON FOTO */}
             <div className="absolute inset-0">
@@ -1050,13 +1201,15 @@ export default function MemoryCustomizer() {
               
               {/* BLOQUE DE TÍTULO, BADGES Y SINOPSIS */}
               <div className="space-y-1.5">
-                {/* BADGE N PAREJAS */}
+                {/* BADGE N PAREJAS / ESPECIAL NAVIDAD */}
                 <div className="flex items-center gap-2">
                   <span className="bg-[#E50914] text-white font-black text-[9px] px-1.5 py-0.5 rounded-xs shadow-md leading-none">
                     N
                   </span>
-                  <span className="text-white/90 font-black text-[10px] tracking-[0.25em] uppercase">
-                    PAREJAS
+                  <span className={`font-black text-[10px] tracking-[0.25em] uppercase ${
+                    theme === 'christmas' ? 'text-amber-300' : 'text-white/90'
+                  }`}>
+                    {theme === 'christmas' ? '🎄 ESPECIAL DE NAVIDAD 2026' : 'PAREJAS'}
                   </span>
                 </div>
 
@@ -1115,8 +1268,10 @@ export default function MemoryCustomizer() {
               {/* SECCIÓN INFERIOR SEPARADA: NUESTROS MEJORES MOMENTOS + CÓDIGO QR */}
               <div className="pt-2.5 border-t border-white/15">
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-[10.5px] font-black uppercase tracking-wider text-white">
-                    Nuestros Mejores Momentos
+                  <h4 className={`text-[10.5px] font-black uppercase tracking-wider ${
+                    theme === 'christmas' ? 'text-amber-200' : 'text-white'
+                  }`}>
+                    {theme === 'christmas' ? 'Nuestros Momentos Favoritos 2026' : 'Nuestros Mejores Momentos'}
                   </h4>
                   <span className="text-[8px] text-white/60 font-mono tracking-widest uppercase">
                     Escanea para escuchar 🎵
