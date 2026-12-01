@@ -75,6 +75,7 @@ export default function PublicGiftPlayer() {
   const [vouchers, setVouchers] = useState<LoveflixVoucher[]>([]);
   const [uploadingVoucherId, setUploadingVoucherId] = useState<string | null>(null);
   const [voucherFeedback, setVoucherFeedback] = useState<string | null>(null);
+  const [isTogglingTheme, setIsTogglingTheme] = useState(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -216,6 +217,24 @@ export default function PublicGiftPlayer() {
     setTimeout(() => {
       setEnvelopeOpened(true);
     }, 550);
+  };
+
+  // Alternar entre Modo Clásico y Especial de Navidad en 1 clic (solo creador)
+  const handleToggleChristmasTheme = async () => {
+    if (!memory?.id || isTogglingTheme) return;
+    const nextTheme: LoveflixTheme = isChristmas ? 'classic' : 'christmas';
+    setIsTogglingTheme(true);
+    setMemory((prev: any) => ({ ...prev, theme: nextTheme }));
+    try {
+      await supabase
+        .from('memories')
+        .update({ theme: nextTheme })
+        .eq('id', memory.id);
+    } catch (err) {
+      console.error('Error updating theme:', err);
+    } finally {
+      setIsTogglingTheme(false);
+    }
   };
 
   // Comprimir imagen en cliente para subida rápida desde móvil
@@ -660,7 +679,11 @@ export default function PublicGiftPlayer() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080808] text-white font-sans selection:bg-red-900 pb-28 relative overflow-x-hidden">
+    <div className={`min-h-screen text-white font-sans selection:bg-red-900 pb-28 relative overflow-x-hidden transition-colors duration-500 ${
+      isChristmas
+        ? 'bg-gradient-to-b from-[#24060c] via-[#11060b] to-[#06090e]'
+        : 'bg-[#080808]'
+    }`}>
       {/* Tipografías y animaciones */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&display=swap');
@@ -675,11 +698,12 @@ export default function PublicGiftPlayer() {
         .eq-bar-1 { animation: eqPulse 0.7s ease-in-out infinite; }
         .eq-bar-2 { animation: eqPulse 0.7s ease-in-out 0.2s infinite; }
         .eq-bar-3 { animation: eqPulse 0.7s ease-in-out 0.4s infinite; }
-        @keyframes snowFall {
-          0% { transform: translateY(-10vh) translateX(0px); opacity: 0; }
-          10% { opacity: 0.85; }
-          90% { opacity: 0.75; }
-          100% { transform: translateY(110vh) translateX(24px); opacity: 0; }
+        @keyframes snowFallSway {
+          0% { transform: translateY(-10vh) translateX(0px) rotate(0deg); opacity: 0; }
+          10% { opacity: 0.95; }
+          50% { transform: translateY(50vh) translateX(28px) rotate(180deg); opacity: 0.9; }
+          90% { opacity: 0.85; }
+          100% { transform: translateY(112vh) translateX(-18px) rotate(360deg); opacity: 0; }
         }
         .snowflake {
           position: fixed;
@@ -687,11 +711,17 @@ export default function PublicGiftPlayer() {
           color: #ffffff;
           pointer-events: none;
           user-select: none;
-          z-index: 45;
-          animation-name: snowFall;
+          animation-name: snowFallSway;
           animation-timing-function: linear;
           animation-iteration-count: infinite;
-          text-shadow: 0 0 8px rgba(255,255,255,0.6);
+          text-shadow: 0 0 10px rgba(255,255,255,0.85), 0 0 18px rgba(251,191,36,0.35);
+        }
+        @keyframes bulbTwinkle {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.4; transform: scale(0.85); }
+        }
+        .christmas-bulb {
+          animation: bulbTwinkle 2s ease-in-out infinite;
         }
         @keyframes waxPulse {
           0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
@@ -702,24 +732,38 @@ export default function PublicGiftPlayer() {
         }
       `}</style>
 
-      {/* CAPA DE NIEVE SUAVE PARA TEMA NAVIDAD */}
+      {/* RESPLANDOR AMBIENTAL NAVIDEÑO */}
       {isChristmas && (
-        <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden z-40">
-          {Array.from({ length: 24 }).map((_, i) => (
-            <span
-              key={i}
-              className="snowflake"
-              style={{
-                left: `${(i * 4.3) % 100}%`,
-                fontSize: `${8 + (i % 4) * 4}px`,
-                opacity: 0.35 + (i % 4) * 0.15,
-                animationDuration: `${8 + (i % 6) * 2.4}s`,
-                animationDelay: `${(i % 8) * -1.4}s`,
-              }}
-            >
-              ❄
-            </span>
-          ))}
+        <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+          <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[680px] h-[360px] rounded-full bg-amber-500/20 blur-[120px]" />
+          <div className="absolute top-1/3 -left-24 w-[360px] h-[360px] rounded-full bg-red-700/25 blur-[110px]" />
+          <div className="absolute bottom-1/4 -right-24 w-[360px] h-[360px] rounded-full bg-emerald-800/20 blur-[110px]" />
+        </div>
+      )}
+
+      {/* CAPA DE NIEVE MULTICAPA BIEN VISIBLE (INCLUSO SOBRE EL SOBRE Y EL PÓSTER) */}
+      {isChristmas && (
+        <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden z-[95]">
+          {Array.from({ length: 42 }).map((_, i) => {
+            const symbols = ['❄', '❅', '•', '✦', '❄'];
+            const sym = symbols[i % symbols.length];
+            const size = sym === '•' ? 14 + (i % 3) * 5 : 12 + (i % 5) * 4;
+            return (
+              <span
+                key={i}
+                className="snowflake"
+                style={{
+                  left: `${(i * 2.45) % 100}%`,
+                  fontSize: `${size}px`,
+                  opacity: 0.6 + (i % 4) * 0.1,
+                  animationDuration: `${6.5 + (i % 7) * 1.9}s`,
+                  animationDelay: `${(i % 10) * -1.3}s`,
+                }}
+              >
+                {sym}
+              </span>
+            );
+          })}
         </div>
       )}
 
@@ -842,6 +886,20 @@ export default function PublicGiftPlayer() {
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              onClick={handleToggleChristmasTheme}
+              disabled={isTogglingTheme}
+              className={`px-3 py-1.5 rounded-lg font-bold text-[11px] flex items-center gap-1.5 transition-all cursor-pointer border ${
+                isChristmas
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-400/60 shadow-sm shadow-amber-950'
+                  : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-700'
+              }`}
+              title="Cambiar entre Estilo Clásico y Especial de Navidad"
+            >
+              <span>{isChristmas ? '🎄 Navidad: ON' : '🎄 Activar Navidad'}</span>
+            </button>
+
+            <button
               onClick={() => navigate(`/personalizar-cuadro/${memory.id}`)}
               className="px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-bold text-[11px] flex items-center gap-1.5 transition-all cursor-pointer border border-zinc-700 hover:border-zinc-500"
             >
@@ -878,11 +936,45 @@ export default function PublicGiftPlayer() {
         </aside>
       )}
 
+      {/* GUIRNALDA DE LUCES NAVIDEÑAS CÁLIDAS (SOLO MODO NAVIDAD) */}
+      {isChristmas && (
+        <div aria-hidden="true" className="relative z-30 w-full overflow-hidden pt-2 pb-1">
+          <div className="max-w-3xl mx-auto flex items-center justify-around px-2">
+            {Array.from({ length: 14 }).map((_, i) => {
+              const colors = [
+                'bg-amber-300 shadow-[0_0_14px_4px_rgba(252,211,77,0.85)]',
+                'bg-red-500 shadow-[0_0_14px_4px_rgba(239,68,68,0.85)]',
+                'bg-emerald-400 shadow-[0_0_14px_4px_rgba(52,211,153,0.8)]',
+                'bg-yellow-200 shadow-[0_0_14px_4px_rgba(254,240,138,0.9)]',
+              ];
+              return (
+                <div key={i} className="flex flex-col items-center">
+                  <div className="w-px h-2 bg-amber-900/80" />
+                  <span
+                    className={`w-2.5 h-3.5 rounded-full christmas-bulb ${colors[i % colors.length]}`}
+                    style={{ animationDelay: `${(i % 4) * 0.45}s` }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="text-center mt-2">
+            <span className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-gradient-to-r from-red-950/90 via-amber-950/70 to-red-950/90 border border-amber-400/50 text-amber-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.25em] shadow-lg">
+              <span>🎄</span>
+              <span>Feliz Navidad • Resumen de Nuestro 2026</span>
+              <span>✨</span>
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* CONTENEDOR PRINCIPAL: PÓSTER CINEMÁTICO VERTICAL LOVEFLIX */}
       {/* Mantiene la proporción alargada 1:1.414 idéntica a la plantilla de impresión para que las fotos verticales luzcan perfectas */}
-      <section aria-label="Afiche Loveflix" className="w-full max-w-[560px] mx-auto px-3 sm:px-0 pt-4 sm:pt-6">
-        <div className={`relative w-full aspect-[1/1.414] bg-black rounded-3xl overflow-hidden shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] border group ${
-          isChristmas ? 'border-amber-400/50 ring-1 ring-amber-400/20' : 'border-zinc-800/80'
+      <section aria-label="Afiche Loveflix" className="relative z-10 w-full max-w-[560px] mx-auto px-3 sm:px-0 pt-3 sm:pt-5">
+        <div className={`relative w-full aspect-[1/1.414] bg-black rounded-3xl overflow-hidden group ${
+          isChristmas
+            ? 'border-2 border-amber-400/70 ring-4 ring-red-900/40 shadow-[0_25px_70px_-10px_rgba(245,158,11,0.35)]'
+            : 'border border-zinc-800/80 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)]'
         }`}>
           
           {/* FOTO PRINCIPAL VERTICAL DE FONDO */}
@@ -992,7 +1084,11 @@ export default function PublicGiftPlayer() {
               {/* BOTÓN PLAY INTERACTIVO DINÁMICO */}
               <button
                 onClick={togglePlaySong}
-                className="px-4 sm:px-5 py-2.5 bg-white hover:bg-zinc-200 text-black rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-xl transition-all active:scale-95 cursor-pointer"
+                className={`px-4 sm:px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-xl transition-all active:scale-95 cursor-pointer ${
+                  isChristmas
+                    ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 hover:brightness-110 text-red-950 shadow-amber-950/60'
+                    : 'bg-white hover:bg-zinc-200 text-black'
+                }`}
               >
                 {isPlayingSong ? (
                   <>

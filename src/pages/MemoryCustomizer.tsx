@@ -22,7 +22,7 @@ export default function MemoryCustomizer() {
   const searchParams = new URLSearchParams(window.location.search);
   const songIdParam = searchParams.get('songId');
   const isUpgradeParam = searchParams.get('upgrade') === 'true';
-  const themeParam = searchParams.get('theme') === 'christmas' ? 'christmas' : 'classic';
+  const themeParam = searchParams.get('theme') === 'classic' ? 'classic' : 'christmas';
 
   const [user, setUser] = useState<any>(null);
   const [loadingMemory, setLoadingMemory] = useState(true);
