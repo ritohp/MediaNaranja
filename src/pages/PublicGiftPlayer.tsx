@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
 import { createDefaultVouchers } from '../config/loveflixThemes';
 import type { LoveflixTheme, LoveflixVoucher } from '../config/loveflixThemes';
+import SnowCanvas from '../components/SnowCanvas';
 
 export default function PublicGiftPlayer() {
   const { id } = useParams();
@@ -26,6 +27,7 @@ export default function PublicGiftPlayer() {
   
   // Audio state - Canción
   const [isPlayingSong, setIsPlayingSong] = useState(false);
+  const [isAudioBuffering, setIsAudioBuffering] = useState(false);
   const [songProgress, setSongProgress] = useState(0);
   const [songCurrentTime, setSongCurrentTime] = useState(0);
   const [songDuration, setSongDuration] = useState(0);
@@ -90,13 +92,15 @@ export default function PublicGiftPlayer() {
   const loadGiftData = async (memoryId: string) => {
     try {
       setLoading(true);
-      const { data: memData, error: memErr } = await supabase
-        .from('memories')
-        .select('*')
-        .eq('id', memoryId)
-        .single();
+      const { data: rpcRows, error: rpcErr } = await supabase
+        .rpc('get_public_memory', { p_memory_id: memoryId });
 
-      if (memErr) throw memErr;
+      if (rpcErr) throw rpcErr;
+      const memData = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      if (!memData) {
+        setMemory(null);
+        return;
+      }
       if (memData) {
         setMemory(memData);
         if (Array.isArray(memData.vouchers) && memData.vouchers.length > 0) {
@@ -203,20 +207,31 @@ export default function PublicGiftPlayer() {
     }
   };
 
-  // Abrir sobre con sello de cera y disparar la canción en automático (desbloquea autoplay en iOS/Android)
+  // Abrir sobre con sello de cera y disparar la canción en automático (optimizado para iOS WebKit y Android)
   const handleOpenEnvelope = () => {
     if (envelopeOpening) return;
     setEnvelopeOpening(true);
 
-    if (songAudioRef.current) {
-      songAudioRef.current.play()
-        .then(() => setIsPlayingSong(true))
-        .catch(() => setIsPlayingSong(false));
+    // En iPhone Safari/Chrome el gesto del usuario desbloquea audio; lanzamos play() sin bloquear el cierre visual del sobre
+    const audio = songAudioRef.current;
+    if (audio) {
+      setIsAudioBuffering(true);
+      const p = audio.play();
+      if (p !== undefined) {
+        p.then(() => {
+          setIsPlayingSong(true);
+          setIsAudioBuffering(false);
+        }).catch(() => {
+          setIsPlayingSong(false);
+          setIsAudioBuffering(false);
+        });
+      }
     }
 
-    setTimeout(() => {
+    // Desmontaje limpio tras 280ms para evitar capas fantasma en WebKit iOS
+    window.setTimeout(() => {
       setEnvelopeOpened(true);
-    }, 550);
+    }, 280);
   };
 
   // Alternar entre Modo Clásico y Especial de Navidad en 1 clic (solo creador)
@@ -679,11 +694,20 @@ export default function PublicGiftPlayer() {
   }
 
   return (
-    <div className={`min-h-screen text-white font-sans selection:bg-red-900 pb-28 relative overflow-x-hidden transition-colors duration-500 ${
-      isChristmas
-        ? 'bg-gradient-to-b from-[#24060c] via-[#11060b] to-[#06090e]'
-        : 'bg-[#080808]'
-    }`}>
+    <div
+      className={`min-h-screen text-white font-sans selection:bg-red-900 pb-28 relative transition-colors duration-500 ${
+        isChristmas ? '' : 'bg-[#080808]'
+      }`}
+      style={
+        isChristmas
+          ? {
+              backgroundColor: '#0c0508',
+              backgroundImage:
+                'radial-gradient(ellipse 80% 40% at 50% 0%, rgba(245,158,11,0.18), transparent 70%), radial-gradient(circle at 10% 35%, rgba(185,28,28,0.22), transparent 55%), radial-gradient(circle at 90% 75%, rgba(6,95,70,0.18), transparent 55%), linear-gradient(180deg, #21060b 0%, #10060a 50%, #06090e 100%)',
+            }
+          : undefined
+      }
+    >
       {/* Tipografías y animaciones */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&display=swap');
@@ -698,90 +722,44 @@ export default function PublicGiftPlayer() {
         .eq-bar-1 { animation: eqPulse 0.7s ease-in-out infinite; }
         .eq-bar-2 { animation: eqPulse 0.7s ease-in-out 0.2s infinite; }
         .eq-bar-3 { animation: eqPulse 0.7s ease-in-out 0.4s infinite; }
-        @keyframes snowFallSway {
-          0% { transform: translateY(-10vh) translateX(0px) rotate(0deg); opacity: 0; }
-          10% { opacity: 0.95; }
-          50% { transform: translateY(50vh) translateX(28px) rotate(180deg); opacity: 0.9; }
-          90% { opacity: 0.85; }
-          100% { transform: translateY(112vh) translateX(-18px) rotate(360deg); opacity: 0; }
-        }
-        .snowflake {
-          position: fixed;
-          top: -10vh;
-          color: #ffffff;
-          pointer-events: none;
-          user-select: none;
-          animation-name: snowFallSway;
-          animation-timing-function: linear;
-          animation-iteration-count: infinite;
-          text-shadow: 0 0 10px rgba(255,255,255,0.85), 0 0 18px rgba(251,191,36,0.35);
-        }
         @keyframes bulbTwinkle {
           0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.4; transform: scale(0.85); }
+          50% { opacity: 0.45; transform: scale(0.88); }
         }
         .christmas-bulb {
           animation: bulbTwinkle 2s ease-in-out infinite;
+          will-change: opacity, transform;
         }
         @keyframes waxPulse {
-          0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
-          50% { transform: scale(1.06); box-shadow: 0 0 0 18px rgba(245, 158, 11, 0); }
+          0%, 100% { transform: scale3d(1,1,1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
+          50% { transform: scale3d(1.05,1.05,1); box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
         }
         .wax-seal-pulse {
           animation: waxPulse 2.2s ease-in-out infinite;
+          will-change: transform;
         }
       `}</style>
 
-      {/* RESPLANDOR AMBIENTAL NAVIDEÑO */}
-      {isChristmas && (
-        <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-          <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[680px] h-[360px] rounded-full bg-amber-500/20 blur-[120px]" />
-          <div className="absolute top-1/3 -left-24 w-[360px] h-[360px] rounded-full bg-red-700/25 blur-[110px]" />
-          <div className="absolute bottom-1/4 -right-24 w-[360px] h-[360px] rounded-full bg-emerald-800/20 blur-[110px]" />
-        </div>
-      )}
+      {/* NIEVE NAVIDEÑA EN CANVAS 2D (60 FPS EN IPHONE Y ANDROID, 1 SOLA CAPA GPU) */}
+      <SnowCanvas active={isChristmas} zIndex={95} />
 
-      {/* CAPA DE NIEVE MULTICAPA BIEN VISIBLE (INCLUSO SOBRE EL SOBRE Y EL PÓSTER) */}
-      {isChristmas && (
-        <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden z-[95]">
-          {Array.from({ length: 42 }).map((_, i) => {
-            const symbols = ['❄', '❅', '•', '✦', '❄'];
-            const sym = symbols[i % symbols.length];
-            const size = sym === '•' ? 14 + (i % 3) * 5 : 12 + (i % 5) * 4;
-            return (
-              <span
-                key={i}
-                className="snowflake"
-                style={{
-                  left: `${(i * 2.45) % 100}%`,
-                  fontSize: `${size}px`,
-                  opacity: 0.6 + (i % 4) * 0.1,
-                  animationDuration: `${6.5 + (i % 7) * 1.9}s`,
-                  animationDelay: `${(i % 10) * -1.3}s`,
-                }}
-              >
-                {sym}
-              </span>
-            );
-          })}
-        </div>
-      )}
-
-      {/* PANTALLA DE APERTURA: SOBRE CON SELLO DE CERA (DESBLOQUEA AUDIO AUTOMÁTICO) */}
+      {/* PANTALLA DE APERTURA: SOBRE CON SELLO DE CERA (OPTIMIZADO PARA IPHONE Y ANDROID) */}
       {!envelopeOpened && (
         <div
-          className={`fixed inset-0 z-[90] flex flex-col items-center justify-center p-6 text-center transition-all duration-500 ${
-            envelopeOpening ? 'opacity-0 scale-110 pointer-events-none' : 'opacity-100 scale-100'
-          } ${
-            isChristmas
-              ? 'bg-gradient-to-b from-[#1a0507] via-[#0c0406] to-[#050505]'
-              : 'bg-gradient-to-b from-[#120406] via-[#080808] to-black'
+          className={`fixed inset-0 z-[90] flex flex-col items-center justify-center p-6 text-center transition-opacity duration-300 ${
+            envelopeOpening ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
+          style={{
+            willChange: 'opacity',
+            background: isChristmas
+              ? 'radial-gradient(circle at 50% 25%, rgba(180,83,9,0.28), transparent 60%), linear-gradient(180deg, #1f0509 0%, #0d0407 60%, #050507 100%)'
+              : 'radial-gradient(circle at 50% 25%, rgba(185,28,28,0.22), transparent 60%), linear-gradient(180deg, #160407 0%, #080808 60%, #000000 100%)',
+          }}
         >
-          {/* Fondo con foto difuminada */}
+          {/* Fondo ambiental ligero sin blur-3xl para evitar freeze en iOS WebKit */}
           {memory.main_photo_url && (
             <div
-              className="absolute inset-0 bg-cover bg-center filter blur-3xl opacity-25 scale-110 pointer-events-none"
+              className="absolute inset-0 bg-cover bg-center opacity-15 pointer-events-none"
               style={{ backgroundImage: `url(${memory.main_photo_url})` }}
             />
           )}
@@ -1090,7 +1068,12 @@ export default function PublicGiftPlayer() {
                     : 'bg-white hover:bg-zinc-200 text-black'
                 }`}
               >
-                {isPlayingSong ? (
+                {isAudioBuffering ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Cargando...</span>
+                  </>
+                ) : isPlayingSong ? (
                   <>
                     <Pause size={16} fill="currentColor" />
                     <span>Pausar</span>
@@ -1188,9 +1171,16 @@ export default function PublicGiftPlayer() {
         ref={songAudioRef}
         key={songAudioUrl}
         src={songAudioUrl || '/audio/love_song_sample.mp3'}
-        preload="auto"
+        preload="metadata"
+        playsInline
         referrerPolicy="no-referrer"
+        onPlaying={() => {
+          setIsAudioBuffering(false);
+          setIsPlayingSong(true);
+        }}
+        onWaiting={() => setIsAudioBuffering(true)}
         onError={() => {
+          setIsAudioBuffering(false);
           console.warn("Audio load error, fallback to /audio/love_song_sample.mp3");
           if (songAudioUrl !== '/audio/love_song_sample.mp3') {
             setSongAudioUrl('/audio/love_song_sample.mp3');

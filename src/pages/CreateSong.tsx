@@ -314,7 +314,14 @@ INSTRUCCIONES:
         return;
       }
     } else {
-      if (!initialContext.trim() || !formData.specificDetails.trim() || !formData.moodAndStyle.trim()) return;
+      if (!formData.specificDetails.trim()) {
+        alert("Cuéntanos al menos un detalle especial o anécdota para personalizar tus preguntas.");
+        return;
+      }
+      if (!formData.moodAndStyle.trim()) {
+        alert("Elige o escribe el estilo musical que te gustaría para la canción.");
+        return;
+      }
     }
     
     setIsGeneratingQuestions(true);
@@ -946,74 +953,135 @@ INSTRUCCIONES:
         </div>
       )}
 
-      <div className="max-w-5xl w-full bg-white md:bg-white/90 md:backdrop-blur-md p-4 md:p-12 rounded-3xl md:rounded-[2rem] shadow-2xl border border-blush-50 relative z-10">
+      <div className="max-w-5xl w-full bg-white md:bg-white/95 md:backdrop-blur-md p-4 sm:p-8 md:p-12 rounded-3xl md:rounded-[2.5rem] shadow-2xl border border-naranja-100/80 relative z-10">
         
+        {/* BARRA DE PROGRESO VISUAL MOBILE-FIRST */}
+        <div className="max-w-2xl mx-auto mb-6 sm:mb-8">
+          <div className="flex items-center justify-between text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-2 px-1">
+            <span className={step === 1 ? 'text-naranja-600' : 'text-emerald-600'}>
+              {step > 1 ? '✓ 1. Tu Historia' : '1. Tu Historia'}
+            </span>
+            <span className={step === 2 ? 'text-naranja-600' : step > 2 ? 'text-emerald-600' : 'text-gray-300'}>
+              {step > 2 ? '✓ 2. Letra' : '2. Letra'}
+            </span>
+            <span className={step === 3 ? 'text-naranja-600' : 'text-gray-300'}>
+              3. Tu Canción
+            </span>
+          </div>
+          <div className="w-full h-2 bg-blush-50 rounded-full overflow-hidden border border-blush-100">
+            <div
+              className="h-full bg-gradient-to-r from-naranja-400 via-naranja-500 to-rose-500 rounded-full transition-all duration-500"
+              style={{
+                width:
+                  step === 1
+                    ? formPhase === 'spark'
+                      ? '18%'
+                      : formPhase === 'details'
+                        ? '35%'
+                        : '52%'
+                    : step === 2
+                      ? '78%'
+                      : '100%',
+              }}
+            />
+          </div>
+        </div>
+
         {step === 1 && (
-          <div className="space-y-12">
+          <div className="space-y-6 sm:space-y-8">
             {hasSavedProgress && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-naranja-50/70 border border-naranja-100 rounded-3xl p-6 max-w-2xl mx-auto text-sm text-naranja-950 animate-in fade-in duration-500 shadow-sm">
-                <div className="flex items-center gap-3 text-center sm:text-left">
-                  <Sparkles className="text-naranja-500 shrink-0" size={20} />
-                  <span>Continuando con tu borrador anterior. ¿Prefieres comenzar de nuevo?</span>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-gradient-to-r from-naranja-50 to-rose-50/70 border border-naranja-200/70 rounded-2xl p-4 max-w-2xl mx-auto text-xs sm:text-sm text-naranja-950 animate-in fade-in duration-500 shadow-sm">
+                <div className="flex items-center gap-2.5 text-center sm:text-left">
+                  <Sparkles className="text-naranja-500 shrink-0" size={18} />
+                  <span>Continuando con tu borrador anterior.</span>
                 </div>
                 <button 
                   type="button" 
                   onClick={handleClearDraft} 
-                  className="px-4 py-2 bg-white hover:bg-naranja-500 hover:text-white text-naranja-600 rounded-xl border border-naranja-200 text-xs font-bold uppercase tracking-wider transition-all duration-300 shadow-sm"
+                  className="px-3.5 py-1.5 bg-white hover:bg-naranja-500 hover:text-white text-naranja-600 rounded-xl border border-naranja-200 text-[11px] font-bold uppercase tracking-wider transition-all duration-300 shadow-sm shrink-0"
                 >
                   Empezar de nuevo
                 </button>
               </div>
             )}
             
-            <div className="text-center mb-12">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-naranja-50 text-naranja-500 mb-6 border border-naranja-100"><Music size={32} /></div>
-              <h1 className="text-4xl md:text-5xl mb-4 font-serif text-blush-800">
+            <div className="text-center mb-4 sm:mb-8">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-naranja-50 to-rose-50 border border-naranja-200/70 text-naranja-600 text-[10px] sm:text-xs font-black uppercase tracking-widest mb-3 shadow-xs">
+                <Music size={13} />
+                <span>Estudio Musical Personalizado</span>
+              </div>
+              <h1 className="text-3xl sm:text-4xl md:text-5xl mb-2 sm:mb-3 font-serif text-blush-900 leading-tight">
                 {formData.category === 'papa' ? (
                   <>Crea su <span className="text-naranja-500 italic">Biografía Digital</span></>
                 ) : (
-                  <>Crea tu <span className="text-naranja-500 italic">Obra Maestra</span></>
+                  <>Convierte tu historia en <span className="text-naranja-500 italic">Canción</span></>
                 )}
               </h1>
-              <p className="text-ink-600/70 text-lg font-light max-w-2xl mx-auto">
+              <p className="text-ink-600/70 text-sm sm:text-base font-light max-w-xl mx-auto">
                 {formData.category === 'papa' ? (
-                  "Cuéntanos un poco sobre él y deja que Naranjín organice su portal de recuerdos y su canción personalizada."
+                  "Cuéntanos un poco sobre él y deja que Naranjín organice su portal de recuerdos y su canción."
                 ) : (
-                  "Cuéntanos tu historia y deja que Naranjín, nuestro compositor virtual, diseñe la entrevista perfecta para tu canción."
+                  "En menos de 3 minutos tendrás una canción original con sus nombres y anécdotas reales."
                 )}
               </p>
             </div>
 
             {formPhase === 'spark' ? (
-              <form onSubmit={handleProceedToDetails} className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-700">
-                <div className="bg-white p-6 md:p-10 rounded-3xl md:rounded-[3rem] border-2 border-naranja-100 shadow-xl space-y-6">
-                  <h3 className="text-xl md:text-2xl font-serif text-blush-800 flex items-center gap-3"><Sparkles className="text-naranja-500" /> ¿Para quién es esta canción?</h3>
+              <form onSubmit={handleProceedToDetails} className="max-w-2xl mx-auto space-y-6 animate-in fade-in duration-500">
+                <div className="bg-gradient-to-b from-white via-white to-naranja-50/30 p-5 sm:p-8 md:p-10 rounded-3xl border-2 border-naranja-100 shadow-xl space-y-6">
                   
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {[
-                      { id: 'mama', label: 'Mamá', icon: <Heart size={14}/> },
-                      { id: 'papa', label: 'Papá', icon: <User size={14}/> },
-                      { id: 'pareja', label: 'Pareja', icon: <Users size={14}/> },
-                      { id: 'hijo', label: 'Hijo/Niño', icon: <Baby size={14}/> },
-                      { id: 'amigos', label: 'Amigos/Hermanos', icon: <Users size={14}/> },
-                      { id: 'otro', label: 'Otro', icon: <Music size={14}/> },
-                    ].map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => {
-                          setFormData({ ...formData, category: cat.id });
-                          setSelectedOccasions([]);
-                        }}
-                        className={`flex items-center gap-2 p-3 rounded-xl border text-[10px] font-bold uppercase tracking-wider transition-all ${formData.category === cat.id ? 'bg-naranja-500 text-white border-transparent shadow-md' : 'bg-white text-gray-500 border-gray-100 hover:border-naranja-200'}`}
-                      >
-                        {cat.icon} {cat.label}
-                      </button>
-                    ))}
+                  {/* 1. TARJETAS VISUALES TÁCTILES: ¿PARA QUIÉN ES? */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg sm:text-2xl font-serif text-blush-900 flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-full bg-naranja-100 text-naranja-600 flex items-center justify-center text-xs font-black">1</span>
+                        ¿Para quién es esta canción?
+                      </h3>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                      {[
+                        { id: 'pareja', label: 'Pareja', emoji: '💑', badge: '🎄 Top Navidad' },
+                        { id: 'mama', label: 'Mamá', emoji: '💐' },
+                        { id: 'papa', label: 'Papá', emoji: '👔' },
+                        { id: 'hijo', label: 'Hijo / Niñ@', emoji: '🧸' },
+                        { id: 'amigos', label: 'Amig@s / Familia', emoji: '🥂' },
+                        { id: 'otro', label: 'Otro motivo', emoji: '🎵' },
+                      ].map((cat) => {
+                        const selected = formData.category === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => {
+                              setFormData({ ...formData, category: cat.id });
+                              setSelectedOccasions([]);
+                            }}
+                            className={`relative flex flex-col items-center justify-center gap-1.5 p-3.5 sm:p-4 rounded-2xl border-2 text-center transition-all active:scale-95 ${
+                              selected
+                                ? 'bg-gradient-to-br from-naranja-500 to-rose-500 text-white border-transparent shadow-lg shadow-naranja-200/80 -translate-y-0.5'
+                                : 'bg-white text-blush-900 border-blush-100 hover:border-naranja-300 hover:bg-naranja-50/40 shadow-xs'
+                            }`}
+                          >
+                            {cat.badge && (
+                              <span className={`absolute -top-2.5 right-2 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shadow-sm ${
+                                selected
+                                  ? 'bg-amber-300 text-red-950'
+                                  : 'bg-red-600 text-white'
+                              }`}>
+                                {cat.badge}
+                              </span>
+                            )}
+                            <span className="text-2xl sm:text-3xl leading-none">{cat.emoji}</span>
+                            <span className="text-xs sm:text-sm font-bold tracking-tight">{cat.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {formData.category === 'hijo' && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-6 bg-indigo-50 rounded-2xl border border-indigo-100 animate-in fade-in slide-in-from-top-2 duration-300">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5 bg-indigo-50 rounded-2xl border border-indigo-100 animate-in fade-in slide-in-from-top-2 duration-300">
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-indigo-700 uppercase tracking-widest">Nombre del niño/a *</label>
                         <input 
@@ -1022,7 +1090,7 @@ INSTRUCCIONES:
                           value={formData.childName}
                           onChange={handleChange}
                           placeholder="Ej: Mateo"
-                          className="w-full p-3 rounded-xl border border-indigo-200 outline-none focus:ring-2 focus:ring-indigo-400"
+                          className="w-full p-3 rounded-xl border border-indigo-200 outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
                           required
                         />
                       </div>
@@ -1033,63 +1101,73 @@ INSTRUCCIONES:
                           name="birthDate"
                           value={formData.birthDate}
                           onChange={handleChange}
-                          className="w-full p-3 rounded-xl border border-indigo-200 outline-none focus:ring-2 focus:ring-indigo-400"
+                          className="w-full p-3 rounded-xl border border-indigo-200 outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
                           required
                         />
                       </div>
-                      <p className="md:col-span-2 text-[10px] text-indigo-500 italic mt-1">
-                        Esta información es clave para que la canción de cuna sea mágica e incluya su nombre y el día que llegó a tu vida.
+                      <p className="md:col-span-2 text-[11px] text-indigo-600 italic mt-1">
+                        Esta información es clave para que la canción incluya su nombre y el día que llegó a tu vida.
                       </p>
                     </div>
                   )}
 
-                  <h3 className="text-xl md:text-2xl font-serif text-blush-800 flex items-center gap-3 pt-4">
-                    <Sparkles className="text-naranja-500" /> 
-                    {categoryText.title}
-                  </h3>
-                  <p className="text-ink-600/70 text-sm italic">
-                    {categoryText.desc}
-                  </p>
-                  <textarea 
-                    value={initialContext}
-                    onChange={(e) => setInitialContext(e.target.value)}
-                    placeholder={categoryText.placeholder}
-                    className="w-full h-40 bg-blush-50/50 border border-blush-200 rounded-3xl p-6 outline-none focus:ring-2 focus:ring-naranja-400 text-lg font-medium resize-none transition-all"
-                    required
-                  ></textarea>
+                  {/* 2. LA CHISPA DE LA HISTORIA */}
+                  <div className="space-y-3 pt-2 border-t border-blush-100/80">
+                    <h3 className="text-lg sm:text-2xl font-serif text-blush-900 flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-full bg-naranja-100 text-naranja-600 flex items-center justify-center text-xs font-black">2</span>
+                      {categoryText.title}
+                    </h3>
+                    <p className="text-ink-600/70 text-xs sm:text-sm">
+                      {categoryText.desc}
+                    </p>
+                    <textarea 
+                      value={initialContext}
+                      onChange={(e) => setInitialContext(e.target.value)}
+                      placeholder={categoryText.placeholder}
+                      className="w-full h-28 sm:h-36 bg-blush-50/40 border-2 border-blush-100 focus:border-naranja-400 rounded-2xl p-4 sm:p-5 outline-none focus:ring-4 focus:ring-naranja-100 text-sm sm:text-base font-medium resize-none transition-all placeholder:text-gray-400"
+                      required
+                    ></textarea>
 
-                  {/* Sugerencias de Ocasión / Tags */}
-                  <div className="pt-1">
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Ocasiones populares (toca para seleccionar):</p>
-                    <div className="flex flex-wrap gap-2">
-                      {categoryText.suggestions.map((suggestion, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            setSelectedOccasions(prev => 
-                              prev.includes(suggestion)
-                                ? prev.filter(item => item !== suggestion)
-                                : [...prev, suggestion]
-                            );
-                          }}
-                          className={`px-4 py-2 border rounded-full text-xs font-medium transition-all shadow-sm active:scale-95 ${
-                            selectedOccasions.includes(suggestion) 
-                              ? 'bg-naranja-500 text-white border-naranja-500' 
-                              : 'bg-white border-gray-200 text-gray-600 hover:bg-naranja-50 hover:text-naranja-600 hover:border-naranja-200'
-                          }`}
-                        >
-                          {suggestion}
-                        </button>
-                      ))}
+                    {/* Sugerencias de Ocasión / Tags */}
+                    <div className="pt-1">
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2.5">
+                        Ocasiones populares (toca una o varias):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {categoryText.suggestions.map((suggestion, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setSelectedOccasions(prev => 
+                                prev.includes(suggestion)
+                                  ? prev.filter(item => item !== suggestion)
+                                  : [...prev, suggestion]
+                              );
+                            }}
+                            className={`px-3.5 py-2 border rounded-full text-xs font-semibold transition-all shadow-xs active:scale-95 ${
+                              selectedOccasions.includes(suggestion) 
+                                ? 'bg-naranja-500 text-white border-naranja-500 shadow-md shadow-naranja-200' 
+                                : 'bg-white border-blush-200 text-gray-700 hover:bg-naranja-50 hover:text-naranja-600 hover:border-naranja-300'
+                            }`}
+                          >
+                            {selectedOccasions.includes(suggestion) ? '✓ ' : '+ '}{suggestion}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                  <button type="submit" disabled={isGeneratingDetailsPrompt || (!initialContext.trim() && selectedOccasions.length === 0)} className="w-full py-5 bg-naranja-500 text-white rounded-2.5xl font-bold text-lg tracking-widest hover:bg-naranja-600 transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-3">
-                    {isGeneratingDetailsPrompt ? <RefreshCw className="animate-spin" /> : <Sparkles />}
-                    {isGeneratingDetailsPrompt ? "PREPARANDO..." : "SIGUIENTE PASO"}
+
+                  <button
+                    type="submit"
+                    disabled={isGeneratingDetailsPrompt || (!initialContext.trim() && selectedOccasions.length === 0)}
+                    className="w-full py-4 sm:py-5 bg-gradient-to-r from-naranja-500 via-naranja-600 to-rose-500 text-white rounded-2xl font-black text-sm sm:text-base tracking-wider hover:brightness-110 transition-all shadow-xl shadow-naranja-200/70 disabled:opacity-50 flex items-center justify-center gap-2.5 active:scale-[0.98]"
+                  >
+                    {isGeneratingDetailsPrompt ? <RefreshCw className="animate-spin" size={18} /> : <Sparkles size={18} />}
+                    <span>{isGeneratingDetailsPrompt ? "PREPARANDO TU HISTORIA..." : "CONTINUAR CON MI HISTORIA →"}</span>
                   </button>
-                  <p className="text-[10px] text-gray-400 text-center pt-1">
-                    🔒 Tus relatos son confidenciales y están protegidos conforme a nuestro{' '}
+                  <p className="text-[10px] text-gray-400 text-center">
+                    🔒 Tus relatos son 100% confidenciales conforme a nuestro{' '}
                     <Link to="/privacidad" target="_blank" className="underline hover:text-naranja-600">
                       Aviso de Privacidad
                     </Link>.
@@ -1324,27 +1402,65 @@ INSTRUCCIONES:
               <form onSubmit={handleStartLyrics} className="space-y-10 animate-in slide-in-from-right-8 duration-700">
                 <button onClick={() => setFormPhase('details')} type="button" className="flex items-center gap-2 text-blush-500 hover:text-naranja-500 transition-colors font-bold text-xs uppercase tracking-widest mb-4"><ArrowLeft size={16} /> Volver a detalles</button>
                 
-                <div className="text-center pb-6">
-                  <h2 className="text-3xl font-serif text-blush-800">El Corazón de tu Historia</h2>
-                  <p className="text-ink-600/70 mt-2">Naranjín ha preparado estas 6 preguntas clave para profundizar en tus sentimientos.</p>
+                <div className="text-center pb-4 space-y-2">
+                  <h2 className="text-2xl sm:text-3xl font-serif text-blush-900">El Corazón de tu Historia</h2>
+                  <p className="text-ink-600/70 text-sm max-w-xl mx-auto">
+                    Responde al menos las <strong>3 preguntas esenciales</strong>. Las otras 3 son opcionales para darle aún más detalle y emoción a tu letra.
+                  </p>
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-naranja-50 border border-naranja-200/70 text-naranja-700 text-xs font-bold">
+                    <Sparkles size={13} />
+                    <span>
+                      {aiQuestions.filter((q) => (interviewAnswers[q] || '').trim().length > 0).length} de {aiQuestions.length} respondidas
+                    </span>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-                  {aiQuestions && aiQuestions.length > 0 && aiQuestions.map((q, i) => (
-                    <div key={i} className="bg-white p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] border border-blush-100 shadow-sm hover:shadow-md transition-shadow space-y-4">
-                      <div className="flex items-center gap-3">
-                         <span className="w-8 h-8 rounded-full bg-naranja-50 text-naranja-500 flex items-center justify-center text-xs font-black">{i + 1}</span>
-                         <label className="text-sm font-bold text-blush-800 leading-tight">{q}</label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
+                  {aiQuestions && aiQuestions.length > 0 && aiQuestions.map((q, i) => {
+                    const isEssential = i < 3;
+                    const isAnswered = (interviewAnswers[q] || '').trim().length > 0;
+                    return (
+                      <div
+                        key={i}
+                        className={`bg-white p-5 sm:p-6 md:p-7 rounded-3xl border-2 shadow-sm hover:shadow-md transition-all space-y-3.5 ${
+                          isAnswered
+                            ? 'border-emerald-200/90'
+                            : isEssential
+                              ? 'border-naranja-100'
+                              : 'border-blush-100/80'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 mt-0.5 ${
+                              isAnswered
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : isEssential
+                                  ? 'bg-naranja-100 text-naranja-600'
+                                  : 'bg-blush-50 text-blush-500'
+                            }`}>
+                              {isAnswered ? '✓' : i + 1}
+                            </span>
+                            <label className="text-sm font-bold text-blush-900 leading-snug">{q}</label>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${
+                            isEssential
+                              ? 'bg-naranja-50 text-naranja-600 border border-naranja-200/70'
+                              : 'bg-gray-100 text-gray-500'
+                          }`}>
+                            {isEssential ? 'Esencial *' : 'Opcional'}
+                          </span>
+                        </div>
+                        <textarea 
+                          value={interviewAnswers[q] || ''}
+                          onChange={(e) => setInterviewAnswers({...interviewAnswers, [q]: e.target.value})}
+                          className="w-full bg-blush-50/30 border border-blush-100 rounded-2xl p-3.5 sm:p-4 text-sm outline-none focus:ring-2 focus:ring-naranja-400 h-24 resize-none"
+                          required={isEssential}
+                          placeholder={isEssential ? "Escribe tu respuesta aquí..." : "Opcional: añade este detalle si quieres..."}
+                        ></textarea>
                       </div>
-                      <textarea 
-                        value={interviewAnswers[q] || ''}
-                        onChange={(e) => setInterviewAnswers({...interviewAnswers, [q]: e.target.value})}
-                        className="w-full bg-blush-50/30 border border-blush-100 rounded-2xl p-4 text-sm outline-none focus:ring-2 focus:ring-naranja-400 h-24 resize-none"
-                        required
-                        placeholder="Tu respuesta aquí..."
-                      ></textarea>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   {/* CAMPO DE MENSAJE HABLADO */}
                   <div className="md:col-span-2 bg-gradient-to-br from-naranja-50 to-pink-50 p-6 md:p-10 rounded-3xl md:rounded-[3rem] border border-naranja-100 shadow-sm space-y-6">
@@ -1403,7 +1519,7 @@ INSTRUCCIONES:
                   <textarea 
                     value={lyrics} 
                     onChange={(e) => setLyrics(e.target.value)} 
-                    className="relative w-full h-[600px] bg-white border border-blush-100 rounded-3xl p-10 font-serif text-lg leading-relaxed text-ink-700 shadow-sm focus:ring-1 focus:ring-naranja-200 outline-none resize-none"
+                    className="relative w-full h-[340px] sm:h-[460px] lg:h-[580px] bg-white border border-blush-100 rounded-3xl p-5 sm:p-8 md:p-10 font-serif text-base sm:text-lg leading-relaxed text-ink-700 shadow-sm focus:ring-1 focus:ring-naranja-200 outline-none resize-none"
                   ></textarea>
                 </div>
               </div>

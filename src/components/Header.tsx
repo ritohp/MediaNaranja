@@ -142,6 +142,11 @@ export default function Header() {
   };
 
   const handleLogout = async () => {
+    try {
+      localStorage.removeItem('mn_draft_song');
+      localStorage.removeItem('mn_pending_checkout');
+      sessionStorage.removeItem('mn_pending_checkout');
+    } catch {}
     await supabase.auth.signOut();
     setIsMenuOpen(false);
   };
