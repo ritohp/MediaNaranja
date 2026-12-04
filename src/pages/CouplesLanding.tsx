@@ -1,14 +1,29 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Music, Heart, ArrowRight, Sparkles, Star, CheckCircle2, Play, BookOpen, ChevronDown } from 'lucide-react';
+import { Music, Heart, ArrowRight, Sparkles, Star, CheckCircle2, Play, Pause, BookOpen, ChevronDown } from 'lucide-react';
 
 export default function CouplesLanding() {
   const navigate = useNavigate();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [isPlayingDemo, setIsPlayingDemo] = useState(false);
+  const demoAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const handleStart = () => {
     localStorage.removeItem('mn_draft_song');
-    navigate('/crear-cancion?category=parejas');
+    navigate('/crear-cancion?category=pareja');
+  };
+
+  const toggleDemoAudio = () => {
+    const audio = demoAudioRef.current;
+    if (!audio) return;
+    if (isPlayingDemo) {
+      audio.pause();
+      setIsPlayingDemo(false);
+    } else {
+      audio.play()
+        .then(() => setIsPlayingDemo(true))
+        .catch(() => setIsPlayingDemo(false));
+    }
   };
 
   return (
@@ -21,8 +36,8 @@ export default function CouplesLanding() {
         
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-16 items-center relative z-10">
           <div className="lg:col-span-5 space-y-6 md:space-y-8 order-2 lg:order-1 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-pink-50 text-pink-600 rounded-full border border-pink-100 text-[10px] font-black uppercase tracking-widest mx-auto lg:mx-0">
-              <Heart size={14} fill="currentColor" /> El Regalo de Aniversario Definitivo
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-red-50 to-amber-50 text-red-600 rounded-full border border-red-200/80 text-[10px] font-black uppercase tracking-widest mx-auto lg:mx-0 shadow-xs">
+              <span>🎄</span> Edición Especial Navidad • Canción + Loveflix
             </div>
             
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-playfair font-bold leading-[1.1] text-[#1A1A1A] tracking-tight">
@@ -32,31 +47,49 @@ export default function CouplesLanding() {
             </h1>
             
             <p className="text-base md:text-lg text-gray-600 leading-relaxed max-w-sm mx-auto lg:mx-0">
-              ¿Recuerdas esa melodía que se dedicaron? Ahora imagina su emoción al escuchar una canción creada especialmente que cante <strong>exactamente cómo se conocieron y lo que han vivido.</strong>
+              Regala una <strong>canción original con su historia real</strong> + su propia <strong>mini web Loveflix de Navidad</strong> con fotos, sobre con sello de cera, 3 vales interactivos y lámina PDF con código QR.
             </p>
 
             <button 
               onClick={handleStart}
-              className="w-full sm:w-auto px-12 py-6 bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-2xl font-black text-sm uppercase tracking-[0.2em] shadow-2xl shadow-pink-500/30 hover:scale-105 hover:shadow-pink-500/50 transition-all flex items-center justify-center gap-3 mx-auto lg:mx-0"
+              className="w-full sm:w-auto px-10 py-5 bg-gradient-to-r from-pink-500 via-rose-500 to-red-500 text-white rounded-2xl font-black text-sm uppercase tracking-[0.18em] shadow-2xl shadow-pink-500/30 hover:scale-105 hover:shadow-pink-500/50 transition-all flex items-center justify-center gap-3 mx-auto lg:mx-0 active:scale-95"
             >
-              Crear nuestra canción <ArrowRight size={20} />
+              Crear nuestra canción gratis <ArrowRight size={20} />
             </button>
             
-            {/* Reproductor Demo Separado */}
-            <div className="pt-6">
-              <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest mb-3">Escucha un ejemplo real:</p>
+            {/* Reproductor Demo Real Conectado */}
+            <div className="pt-4">
+              <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest mb-2.5">Escucha un ejemplo real:</p>
               <div className="bg-white p-3 rounded-2xl shadow-lg border border-pink-100 flex items-center gap-4 max-w-sm mx-auto lg:mx-0">
-                <button className="w-12 h-12 bg-pink-50 text-pink-500 rounded-full flex items-center justify-center shrink-0 hover:bg-pink-100 transition-colors">
-                  <Play size={20} className="ml-1" fill="currentColor" />
+                <button
+                  type="button"
+                  onClick={toggleDemoAudio}
+                  className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer ${
+                    isPlayingDemo
+                      ? 'bg-rose-500 text-white shadow-md shadow-rose-200'
+                      : 'bg-pink-50 text-pink-500 hover:bg-pink-100'
+                  }`}
+                  aria-label={isPlayingDemo ? 'Pausar ejemplo' : 'Reproducir ejemplo'}
+                >
+                  {isPlayingDemo ? <Pause size={20} fill="currentColor" /> : <Play size={20} className="ml-1" fill="currentColor" />}
                 </button>
                 <div className="flex-1 text-left">
                   <p className="text-sm font-bold text-gray-800">"El Café de la Condesa"</p>
-                  <p className="text-xs text-gray-500">Balada Romántica</p>
+                  <p className="text-xs text-gray-500">
+                    {isPlayingDemo ? '🎵 Reproduciendo muestra...' : 'Balada Romántica • Toca Play'}
+                  </p>
                 </div>
                 <div className="flex text-amber-400 pr-2">
                  <Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" /><Star size={12} fill="currentColor" />
                 </div>
               </div>
+              <audio
+                ref={demoAudioRef}
+                src="/audio/love_song_sample.mp3"
+                preload="metadata"
+                playsInline
+                onEnded={() => setIsPlayingDemo(false)}
+              />
             </div>
 
             <div className="flex items-center justify-center lg:justify-start gap-4 text-xs font-bold text-gray-500 uppercase tracking-widest pt-4">

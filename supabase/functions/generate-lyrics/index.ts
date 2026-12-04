@@ -57,7 +57,12 @@ serve(async (req) => {
 
   try {
     const { prompt } = await req.json()
-    if (!prompt) return new Response(JSON.stringify({ error: "Falta el prompt" }), { headers: corsHeaders, status: 200 })
+    if (!prompt || typeof prompt !== 'string') {
+      return new Response(JSON.stringify({ error: "Falta el prompt" }), { headers: corsHeaders, status: 200 })
+    }
+    if (prompt.length > 6500) {
+      return new Response(JSON.stringify({ error: "El texto enviado excede el límite permitido." }), { headers: corsHeaders, status: 200 })
+    }
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")
     if (!GEMINI_API_KEY) {

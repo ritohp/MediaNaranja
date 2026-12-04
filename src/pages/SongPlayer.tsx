@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { 
   Play, Pause, Download, Edit3, Image as ImageIcon, Heart, 
   Share2, Lock, FileText, CheckCircle2, Home, Briefcase, 
-  Hammer, Users, Star, Mountain, Feather, TreeDeciduous, User, Copy, MessageCircle
+  Hammer, Users, Star, Mountain, Feather, TreeDeciduous, User, Copy, MessageCircle, Sparkles
 } from 'lucide-react';
 import { checkMusicStatus } from '../services/music';
 import { QRCodeSVG } from 'qrcode.react';

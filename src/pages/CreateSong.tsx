@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { generateLyrics, generateInterviewQuestions, cleanStylePrompt, generateDetailsPrompt, generateInfographicData } from '../services/ai';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
+import NaranjinCoach from '../components/NaranjinCoach';
 
 
 
@@ -1161,6 +1162,7 @@ INSTRUCCIONES:
                       <span className="w-7 h-7 rounded-full bg-naranja-100 text-naranja-600 flex items-center justify-center text-xs font-black">2</span>
                       {categoryText.title}
                     </h3>
+                    <NaranjinCoach tip="Entre más detalles reales me cuentes (sus nombres, cómo se conocieron o un recuerdo especial), ¡más piel chinita pondrá tu canción!" />
                     <p className="text-ink-600/70 text-xs sm:text-sm">
                       {categoryText.desc}
                     </p>
@@ -1171,6 +1173,39 @@ INSTRUCCIONES:
                       className="w-full h-28 sm:h-36 bg-blush-50/40 border-2 border-blush-100 focus:border-naranja-400 rounded-2xl p-4 sm:p-5 outline-none focus:ring-4 focus:ring-naranja-100 text-sm sm:text-base font-medium resize-none transition-all placeholder:text-gray-400"
                       required
                     ></textarea>
+
+                    {/* MEDIDOR DE MAGIA EN TIEMPO REAL */}
+                    {(() => {
+                      const len = initialContext.trim().length;
+                      const pct = Math.min(100, Math.round((len / 140) * 100));
+                      const statusText =
+                        len === 0
+                          ? '✨ Escribe 2 o 3 renglones con su historia para mejores resultados'
+                          : len < 45
+                            ? '🌱 Buen inicio... añade un detalle más (apodo, lugar o anécdota)'
+                            : len < 115
+                              ? '🔥 ¡Va tomando forma! Un detallito más y quedará de lujo'
+                              : '💖 ¡Historia increíble! Con esto Naranjín hará pura magia';
+                      const barColor =
+                        len < 45
+                          ? 'from-amber-400 to-naranja-400'
+                          : len < 115
+                            ? 'from-naranja-400 to-rose-500'
+                            : 'from-emerald-400 to-emerald-500';
+                      return (
+                        <div className="space-y-1.5 px-1">
+                          <div className="w-full h-1.5 bg-blush-50 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full bg-gradient-to-r ${barColor} rounded-full transition-all duration-300`}
+                              style={{ width: `${Math.max(len > 0 ? 12 : 0, pct)}%` }}
+                            />
+                          </div>
+                          <p className="text-[11px] font-medium text-blush-700/80">
+                            {statusText}
+                          </p>
+                        </div>
+                      );
+                    })()}
 
                     {/* Sugerencias de Ocasión / Tags */}
                     <div className="pt-1">
@@ -1457,6 +1492,10 @@ INSTRUCCIONES:
                       {aiQuestions.filter((q) => (interviewAnswers[q] || '').trim().length > 0).length} de {aiQuestions.length} respondidas
                     </span>
                   </div>
+                </div>
+
+                <div className="max-w-2xl mx-auto">
+                  <NaranjinCoach tip="No tiene que sonar poético, cuéntamelo como a un amigo. Si escribes 2 o 3 renglones por respuesta, ¡tu canción sonará como hecha por un compositor profesional!" />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
@@ -1763,12 +1802,21 @@ INSTRUCCIONES:
                   <p className="text-[9px] text-blush-400 mb-8 italic">
                     ¿No escuchas nada? Intenta <button onClick={() => window.location.reload()} className="underline hover:text-naranja-500">recargar la página</button> o cambia de opción.
                   </p>
-                  <div className="space-y-4 relative z-10">
+                  <div className="space-y-3 relative z-10">
+                    {(formData.category === 'pareja' || formData.category === 'parejas') && currentSongId && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/personalizar-cuadro?songId=${currentSongId}`)}
+                        className="w-full px-6 py-4 bg-gradient-to-r from-red-700 via-red-600 to-rose-600 text-white rounded-2xl font-black text-sm sm:text-base tracking-wider hover:brightness-110 transition-all shadow-xl shadow-red-200 flex items-center justify-center gap-2.5"
+                      >
+                        <span>🎬 ARMAR NUESTRO LOVEFLIX DE NAVIDAD ($399 MXN)</span>
+                      </button>
+                    )}
                     <button 
                       onClick={handleCheckout}
-                      className="w-full px-8 py-5 bg-gradient-to-r from-naranja-500 to-naranja-600 text-white rounded-2xl font-bold text-lg tracking-widest hover:scale-105 transition-all shadow-xl shadow-naranja-200 flex items-center justify-center gap-3"
+                      className="w-full px-8 py-4 sm:py-5 bg-gradient-to-r from-naranja-500 to-naranja-600 text-white rounded-2xl font-bold text-base sm:text-lg tracking-widest hover:scale-[1.02] transition-all shadow-xl shadow-naranja-200 flex items-center justify-center gap-3"
                     >
-                      DESBLOQUEAR CANCIÓN COMPLETA <Sparkles size={20} />
+                      DESBLOQUEAR SOLO CANCIÓN ($249 MXN) <Sparkles size={20} />
                     </button>
                     <p className="text-[10px] text-ink-400 font-medium text-center">
                       Al comprar recibirás la versión original de alta fidelidad, de duración completa y sin voces de marca de agua.
