@@ -890,42 +890,42 @@ INSTRUCCIONES:
           title: "¿Cuál es la historia de amor?",
           desc: "Cuéntanos brevemente cómo se conocieron o qué hace especial su relación.",
           placeholder: "Ej: Nos conocimos en la universidad hace 3 años, fue amor a primera vista. Hemos superado la distancia juntos...",
-          suggestions: ["🥂 Aniversario", "💍 Pedir Matrimonio", "❤️ San Valentín", "💒 Boda", "🙏 Pedir Perdón", "🧸 Detalle Romántico"]
+          suggestions: ["🎄 Regalo de Navidad", "🥂 Aniversario", "💍 Pedir Matrimonio", "❤️ San Valentín", "💒 Boda", "🙏 Pedir Perdón", "🧸 Detalle Romántico"]
         };
       case 'mama':
         return {
           title: "¿Qué hace tan especial a mamá?",
           desc: "Escribe una breve reseña de mamá: qué te enseñó, su mayor virtud o qué significa para ti.",
           placeholder: "Ej: Mi mamá María es una guerrera. Sacó adelante a sus 3 hijos sola, hace las mejores enchiladas...",
-          suggestions: ["🎂 Cumpleaños", "👑 Día de las Madres", "🏆 Agradecimiento Especial", "🕊️ Homenaje"]
+          suggestions: ["🎄 Regalo de Navidad", "🎂 Cumpleaños", "👑 Día de las Madres", "🏆 Agradecimiento Especial", "🕊️ Homenaje"]
         };
       case 'papa':
         return {
           title: "¿Cuál es la chispa del homenaje?",
           desc: "Escribe una breve reseña de papá: a qué se dedica o dedicaba, qué le gusta hacer en su tiempo libre y qué representa para la familia.",
           placeholder: "Ej: Es un homenaje para mi papá José, fue maestro toda su vida, le apasiona la música...",
-          suggestions: ["🎂 Cumpleaños", "👨‍👦 Día del Padre", "🕊️ Homenaje Póstumo", "🏆 Su Jubilación"]
+          suggestions: ["🎄 Regalo de Navidad", "🎂 Cumpleaños", "👨‍👦 Día del Padre", "🕊️ Homenaje Póstumo", "🏆 Su Jubilación"]
         };
       case 'hijo':
         return {
           title: "¿Qué mensaje quieres dejarle?",
           desc: "Escribe lo que sientes por él/ella, algún logro reciente o el mensaje que quieres dejarle para el futuro.",
           placeholder: "Ej: Para mi hijo Leo que cumple 5 años. Quiero que sepa que es mi mayor tesoro, que siga siendo tan alegre...",
-          suggestions: ["🍼 Recién Nacido / Bautizo", "🎂 Cumpleaños", "🎓 Graduación", "🏅 Un Logro Especial", "🧸 Canción de Cuna"]
+          suggestions: ["🎄 Regalo de Navidad", "🍼 Recién Nacido / Bautizo", "🎂 Cumpleaños", "🎓 Graduación", "🏅 Un Logro Especial", "🧸 Canción de Cuna"]
         };
       case 'amigos':
         return {
           title: "¿De qué trata su amistad?",
           desc: "Cuéntanos sobre esa anécdota inolvidable, cómo se conocieron o por qué son inseparables.",
           placeholder: "Ej: Para mi mejor amiga Sofía. Nos conocemos desde el kinder, hemos pasado mil locuras juntas...",
-          suggestions: ["🎂 Cumpleaños", "🥂 Brindis / Despedida", "😂 Anécdota Divertida", "🤝 Agradecimiento"]
+          suggestions: ["🎄 Regalo de Navidad", "🎂 Cumpleaños", "🥂 Brindis / Despedida", "😂 Anécdota Divertida", "🤝 Agradecimiento"]
         };
       default:
         return {
           title: "¿Cuál es la chispa inicial?",
           desc: 'Ejemplo: "Es una canción para mi abuelo que cumple 80 años, fue agricultor y ama a su familia".',
           placeholder: "Escribe aquí de qué se trata la canción...",
-          suggestions: ["🎂 Cumpleaños", "🥳 Celebración", "🕊️ Homenaje", "🎁 Regalo Sorpresa"]
+          suggestions: ["🎄 Regalo de Navidad", "🎂 Cumpleaños", "🥳 Celebración", "🕊️ Homenaje", "🎁 Regalo Sorpresa"]
         };
     }
   };
@@ -1162,6 +1162,44 @@ INSTRUCCIONES:
                       <span className="w-7 h-7 rounded-full bg-naranja-100 text-naranja-600 flex items-center justify-center text-xs font-black">2</span>
                       {categoryText.title}
                     </h3>
+
+                    {/* Sugerencias de Ocasión / Tags PRIMERO */}
+                    <div className="pb-1">
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2.5">
+                        Elige la ocasión (toca una o varias):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {categoryText.suggestions.map((suggestion, idx) => {
+                          const isSelected = selectedOccasions.includes(suggestion);
+                          const isChristmasTag = suggestion.includes('Navidad');
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                setSelectedOccasions(prev => 
+                                  prev.includes(suggestion)
+                                    ? prev.filter(item => item !== suggestion)
+                                    : [...prev, suggestion]
+                                );
+                              }}
+                              className={`px-3.5 py-2 border rounded-full text-xs font-semibold transition-all shadow-xs active:scale-95 ${
+                                isSelected
+                                  ? isChristmasTag
+                                    ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white border-red-600 shadow-md shadow-red-200'
+                                    : 'bg-naranja-500 text-white border-naranja-500 shadow-md shadow-naranja-200'
+                                  : isChristmasTag
+                                    ? 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100 font-bold'
+                                    : 'bg-white border-blush-200 text-gray-700 hover:bg-naranja-50 hover:text-naranja-600 hover:border-naranja-300'
+                              }`}
+                            >
+                              {isSelected ? '✓ ' : '+ '}{suggestion}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     <NaranjinCoach tip="Entre más detalles reales me cuentes (sus nombres, cómo se conocieron o un recuerdo especial), ¡más piel chinita pondrá tu canción!" />
                     <p className="text-ink-600/70 text-xs sm:text-sm">
                       {categoryText.desc}
@@ -1206,35 +1244,6 @@ INSTRUCCIONES:
                         </div>
                       );
                     })()}
-
-                    {/* Sugerencias de Ocasión / Tags */}
-                    <div className="pt-1">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2.5">
-                        Ocasiones populares (toca una o varias):
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {categoryText.suggestions.map((suggestion, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => {
-                              setSelectedOccasions(prev => 
-                                prev.includes(suggestion)
-                                  ? prev.filter(item => item !== suggestion)
-                                  : [...prev, suggestion]
-                              );
-                            }}
-                            className={`px-3.5 py-2 border rounded-full text-xs font-semibold transition-all shadow-xs active:scale-95 ${
-                              selectedOccasions.includes(suggestion) 
-                                ? 'bg-naranja-500 text-white border-naranja-500 shadow-md shadow-naranja-200' 
-                                : 'bg-white border-blush-200 text-gray-700 hover:bg-naranja-50 hover:text-naranja-600 hover:border-naranja-300'
-                            }`}
-                          >
-                            {selectedOccasions.includes(suggestion) ? '✓ ' : '+ '}{suggestion}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                   </div>
 
                   <button
@@ -1539,8 +1548,42 @@ INSTRUCCIONES:
                           onChange={(e) => setInterviewAnswers({...interviewAnswers, [q]: e.target.value})}
                           className="w-full bg-blush-50/30 border border-blush-100 rounded-2xl p-3.5 sm:p-4 text-sm outline-none focus:ring-2 focus:ring-naranja-400 h-24 resize-none"
                           required={isEssential}
-                          placeholder={isEssential ? "Escribe tu respuesta aquí..." : "Opcional: añade este detalle si quieres..."}
+                          placeholder={isEssential ? "Escribe 2 o 3 renglones con tu respuesta..." : "Opcional: añade este detalle si quieres..."}
                         ></textarea>
+                        {(() => {
+                          const len = (interviewAnswers[q] || '').trim().length;
+                          if (len === 0) {
+                            return isEssential ? (
+                              <p className="text-[10px] text-blush-400 px-1">
+                                ✨ Tip: 2 o 3 renglones con detalles hacen que suene increíble
+                              </p>
+                            ) : null;
+                          }
+                          const pct = Math.min(100, Math.round((len / 110) * 100));
+                          const label =
+                            len < 35
+                              ? '🌱 Añade un detallito más...'
+                              : len < 90
+                                ? '🔥 ¡Buena emoción! Un poco más y queda de lujo'
+                                : '💖 ¡Emoción al máximo!';
+                          const barColor =
+                            len < 35
+                              ? 'from-amber-400 to-naranja-400'
+                              : len < 90
+                                ? 'from-naranja-400 to-rose-500'
+                                : 'from-emerald-400 to-emerald-500';
+                          return (
+                            <div className="space-y-1 px-1 animate-in fade-in duration-200">
+                              <div className="w-full h-1 bg-blush-50 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full bg-gradient-to-r ${barColor} rounded-full transition-all duration-300`}
+                                  style={{ width: `${Math.max(15, pct)}%` }}
+                                />
+                              </div>
+                              <p className="text-[10px] font-semibold text-blush-700/80">{label}</p>
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}
