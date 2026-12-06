@@ -455,6 +455,62 @@ export default function CouplesLanding() {
               </div>
             ))}
           </div>
+
+          {/* GALERÍA VISUAL: ASÍ SE VE TU LÁMINA IMPRESA Y ENMARCADA PARA ENTREGAR */}
+          <div className="pt-8 space-y-6">
+            <div className="text-center space-y-2 max-w-2xl mx-auto">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase tracking-[0.2em]">
+                🖼️ De tu pantalla al árbol de Navidad
+              </span>
+              <h3 className="text-2xl sm:text-3xl font-playfair font-bold text-white">
+                Descarga el PDF en alta definición, imprímelo y{' '}
+                <span className="italic text-amber-300">entrégaselo en un marco</span>
+              </h3>
+              <p className="text-xs sm:text-sm text-zinc-400">
+                Solo escanea el código QR de la esquina inferior con cualquier celular y la magia cobra vida al instante.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Foto 1: Cuadro impreso */}
+              <div className="rounded-3xl overflow-hidden bg-zinc-900 border border-amber-400/30 shadow-2xl group relative">
+                <div className="aspect-[4/3] w-full overflow-hidden">
+                  <img
+                    src="/loveflix-cuadro-impreso.jpg"
+                    alt="Cuadro Loveflix impreso y enmarcado con código QR"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                </div>
+                <div className="p-5 bg-gradient-to-t from-black via-zinc-950/95 to-zinc-900/90 space-y-1">
+                  <p className="text-xs font-black uppercase tracking-wider text-amber-300">
+                    1. Tu Lámina PDF 300 DPI Lista para Imprimir
+                  </p>
+                  <p className="text-xs text-zinc-300 leading-relaxed">
+                    Tamaño A4 exacto para marco estándar. Incluye su foto principal, 4 recuerdos y el código QR activo que abre su serie.
+                  </p>
+                </div>
+              </div>
+
+              {/* Foto 2: Pareja entregando el regalo */}
+              <div className="rounded-3xl overflow-hidden bg-zinc-900 border border-amber-400/30 shadow-2xl group relative">
+                <div className="aspect-[4/3] w-full overflow-hidden">
+                  <img
+                    src="/loveflix-entrega-pareja.jpg"
+                    alt="Pareja entregando su cuadro personalizado Loveflix en Navidad"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                </div>
+                <div className="p-5 bg-gradient-to-t from-black via-zinc-950/95 to-zinc-900/90 space-y-1">
+                  <p className="text-xs font-black uppercase tracking-wider text-rose-400">
+                    2. El Momento que Jamás Va a Olvidar
+                  </p>
+                  <p className="text-xs text-zinc-300 leading-relaxed">
+                    Un regalo físico que decora su cuarto y que, cada vez que escanean el QR, reproduce su canción y guarda las fotos de sus vales cumplidos.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

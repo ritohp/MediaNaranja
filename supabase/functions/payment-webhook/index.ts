@@ -45,13 +45,22 @@ Deno.serve(async (req) => {
 
     console.log(`🔔 Event received: ${event.type} (ID: ${event.id})`);
 
-    // Proceso del evento de pago completado
-    if (event.type === 'checkout.session.completed') {
+    // Proceso del evento de pago completado (o pago diferido confirmado como OXXO)
+    if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const session = event.data.object
+
+      // Seguridad crítica: no liberar nunca si el cobro no está efectivamente pagado
+      if (session.payment_status !== 'paid') {
+        console.log(`Session ${session.id} has payment_status=${session.payment_status}. Skipping unlock until paid.`);
+        return new Response(JSON.stringify({ received: true, skipped: 'unpaid' }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
       
       const refId = session.client_reference_id || session.metadata?.song_id || session.metadata?.memory_id
       const amount = session.amount_total ? session.amount_total / 100 : 0
-      console.log(`Checkout session completed. Reference ID: ${refId}, amount: ${amount}`);
+      console.log(`Checkout session paid. Reference ID: ${refId}, amount: ${amount}`);
 
       if (refId) {
         const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -65,6 +74,21 @@ Deno.serve(async (req) => {
         // Conexión con privilegios de administrador para alterar base de datos
         const supabaseAdmin = createClient(supabaseUrl, supabaseKey)
 
+        // Idempotencia: evitar procesar dos veces la misma sesión de Stripe
+        const { data: existingPayment } = await supabaseAdmin
+          .from('mn_payments')
+          .select('id')
+          .eq('external_id', session.id)
+          .maybeSingle();
+
+        if (existingPayment) {
+          console.log(`Session ${session.id} already processed. Skipping duplicate.`);
+          return new Response(JSON.stringify({ success: true, duplicate: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          });
+        }
+
         // 1. Verificar si refId corresponde a una plantilla en memories
         const { data: memoryRecord } = await supabaseAdmin
           .from('memories')
@@ -75,29 +99,47 @@ Deno.serve(async (req) => {
         if (memoryRecord) {
           console.log(`Payment confirmed for Memory: ${memoryRecord.id}`);
 
-          // A. Desbloquea la experiencia web y el código QR
-          const { error: memErr } = await supabaseAdmin
-            .from('memories')
-            .update({ status: 'paid' })
-            .eq('id', memoryRecord.id);
-
-          if (memErr) {
-            console.error("Error updating memories:", memErr);
-          } else {
-            console.log(`Memory ${memoryRecord.id} successfully marked as paid.`);
+          // Validar que pagó paquete completo ($399) O que es un upgrade legítimo ($199) sobre una canción ya pagada
+          let songAlreadyPaid = false;
+          if (memoryRecord.song_id) {
+            const { data: linkedSong } = await supabaseAdmin
+              .from('mn_songs')
+              .select('is_paid')
+              .eq('id', memoryRecord.song_id)
+              .maybeSingle();
+            songAlreadyPaid = !!linkedSong?.is_paid;
           }
 
-          // B. Si tiene canción vinculada, también la desbloquea
-          if (memoryRecord.song_id) {
-            const { error: songErr } = await supabaseAdmin
-              .from('mn_songs')
-              .update({ is_paid: true })
-              .eq('id', memoryRecord.song_id);
+          const isFullLoveflixPaid = amount >= 390;
+          const isValidUpgrade = amount >= 190 && songAlreadyPaid;
 
-            if (songErr) {
-              console.error("Error updating mn_songs from memory:", songErr);
+          if (!isFullLoveflixPaid && !isValidUpgrade) {
+            console.warn(`Blocked suspicious underpayment for memory ${memoryRecord.id}: amount=${amount}, songAlreadyPaid=${songAlreadyPaid}`);
+          } else {
+            // A. Desbloquea la experiencia web y el código QR
+            const { error: memErr } = await supabaseAdmin
+              .from('memories')
+              .update({ status: 'paid' })
+              .eq('id', memoryRecord.id);
+
+            if (memErr) {
+              console.error("Error updating memories:", memErr);
             } else {
-              console.log(`Song ${memoryRecord.song_id} marked as paid for memory ${memoryRecord.id}`);
+              console.log(`Memory ${memoryRecord.id} successfully marked as paid.`);
+            }
+
+            // B. Si pagó el paquete completo ($399) y tiene canción vinculada, también la desbloquea
+            if (isFullLoveflixPaid && memoryRecord.song_id) {
+              const { error: songErr } = await supabaseAdmin
+                .from('mn_songs')
+                .update({ is_paid: true })
+                .eq('id', memoryRecord.song_id);
+
+              if (songErr) {
+                console.error("Error updating mn_songs from memory:", songErr);
+              } else {
+                console.log(`Song ${memoryRecord.song_id} marked as paid for memory ${memoryRecord.id}`);
+              }
             }
           }
 
@@ -129,20 +171,24 @@ Deno.serve(async (req) => {
           const targetSongId = songRecord?.id || refId;
           const targetUserId = songRecord?.user_id || null;
 
-          // A. Libera la canción
-          const { error: updateError } = await supabaseAdmin
-            .from('mn_songs')
-            .update({ is_paid: true })
-            .eq('id', targetSongId);
+          // A. Libera la canción solo si el monto cubre al menos Solo Canción ($249)
+          if (amount >= 240) {
+            const { error: updateError } = await supabaseAdmin
+              .from('mn_songs')
+              .update({ is_paid: true })
+              .eq('id', targetSongId);
 
-          if (updateError) {
-            console.error("Error updating mn_songs:", updateError);
+            if (updateError) {
+              console.error("Error updating mn_songs:", updateError);
+            } else {
+              console.log(`mn_songs updated successfully for song: ${targetSongId}`);
+            }
           } else {
-            console.log(`mn_songs updated successfully for song: ${targetSongId}`);
+            console.warn(`Underpayment for song ${targetSongId}: amount=${amount}`);
           }
 
-          // B. Si el paquete pagado es de $199 o $399, desbloquea cualquier recuerdo vinculado
-          if (amount >= 190) {
+          // B. Solo si pagó el paquete completo ($399), desbloquea recuerdos vinculados (NO con Solo Canción $249)
+          if (amount >= 390) {
             const { error: memErr } = await supabaseAdmin
               .from('memories')
               .update({ status: 'paid' })
