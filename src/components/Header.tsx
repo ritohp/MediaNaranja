@@ -9,9 +9,11 @@ export default function Header() {
   const [tokens, setTokens] = useState<number | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'recovery'>('login');
+  const [authMode, setAuthMode] = useState<'otp' | 'login' | 'signup' | 'recovery'>('otp');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [showConfirmedModal, setShowConfirmedModal] = useState(false);
@@ -141,19 +143,51 @@ export default function Header() {
     }
   };
 
-  const handleGoogleLogin = async () => {
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return;
     setAuthLoading(true);
     setAuthError(null);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
         options: {
-          redirectTo: `${window.location.origin}${location.pathname}`,
+          shouldCreateUser: true,
         },
       });
       if (error) throw error;
+      setOtpSent(true);
     } catch (err: any) {
-      setAuthError(err.message || 'No se pudo iniciar sesión con Google.');
+      setAuthError(err?.message || 'No pudimos enviar el código al correo.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = otpCode.replace(/\D/g, '').trim();
+    if (!cleanEmail || cleanCode.length < 6) {
+      setAuthError('Ingresa el código de 6 dígitos que enviamos a tu correo.');
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanCode,
+        type: 'email',
+      });
+      if (error) throw error;
+      setIsLoginModalOpen(false);
+      setOtpSent(false);
+      setOtpCode('');
+    } catch (err: any) {
+      setAuthError('Código incorrecto o expirado. Revisa tu correo o solicita uno nuevo.');
+    } finally {
       setAuthLoading(false);
     }
   };
@@ -349,51 +383,112 @@ export default function Header() {
                   <UserIcon size={32} />
                 </div>
                 <h2 className="text-3xl font-serif text-blush-800">
-                  {authMode === 'login' ? '¡Qué bueno verte!' : authMode === 'signup' ? 'Únete a la magia' : 'Nueva Contraseña'}
+                  {authMode === 'otp'
+                    ? (otpSent ? 'Ingresa tu código' : 'Acceso Rápido')
+                    : authMode === 'login'
+                      ? '¡Qué bueno verte!'
+                      : authMode === 'signup'
+                        ? 'Únete a la magia'
+                        : 'Nueva Contraseña'}
                 </h2>
                 <p className="text-ink-600/70 text-sm mt-2">
-                  {authMode === 'login' 
-                    ? 'Entra para ver tus canciones y recuerdos.' 
-                    : authMode === 'signup' 
-                    ? 'Crea tu cuenta para empezar a componer.'
-                    : 'Ingresa tu nueva contraseña para recuperar el acceso.'}
+                  {authMode === 'otp'
+                    ? (otpSent
+                        ? `Enviamos un código de 6 dígitos a ${email}`
+                        : 'Escribe tu correo y te enviaremos un código de 6 dígitos (sin contraseñas).')
+                    : authMode === 'login' 
+                      ? 'Entra para ver tus canciones y recuerdos.' 
+                      : authMode === 'signup' 
+                        ? 'Crea tu cuenta para empezar a componer.'
+                        : 'Ingresa tu nueva contraseña para recuperar el acceso.'}
                 </p>
               </div>
 
-              {authMode !== 'recovery' && (
-                typeof navigator !== 'undefined' && /FBAN|FBAV|FB_IAB|Instagram|TikTok|BytedanceWebview|Musical_ly|Line\//i.test(navigator.userAgent || '') ? (
-                  <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 text-center leading-snug">
-                    💡 Estás en el navegador interno de la app. Entra directo con tu correo aquí abajo (o abre en Safari/Chrome para usar Google).
-                  </div>
-                ) : (
-                  <div className="mb-5 space-y-4">
-                    <button
-                      type="button"
-                      onClick={handleGoogleLogin}
-                      disabled={authLoading}
-                      className="w-full py-3.5 px-4 bg-white hover:bg-gray-50 text-gray-800 border-2 border-gray-200 hover:border-gray-300 rounded-2xl font-bold text-sm flex items-center justify-center gap-3 shadow-sm transition-all active:scale-[0.98] disabled:opacity-50"
-                    >
-                      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-                        <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
-                        <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
-                        <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
-                        <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
-                      </svg>
-                      <span>Continuar con Google</span>
-                    </button>
-
-                    <div className="relative flex items-center justify-center">
-                      <div className="border-t border-blush-100 w-full" />
-                      <span className="bg-white px-3 text-[10px] font-bold uppercase tracking-widest text-blush-300 shrink-0">
-                        o con correo
-                      </span>
-                      <div className="border-t border-blush-100 w-full" />
+              {authMode === 'otp' ? (
+                !otpSent ? (
+                  <form onSubmit={handleSendOtp} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-blush-400 ml-1">Correo Electrónico</label>
+                      <input 
+                        type="email" 
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="tu@email.com"
+                        className="w-full px-5 py-4 bg-blush-50 border border-blush-100 rounded-2xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all"
+                        required
+                      />
                     </div>
-                  </div>
+                    {authError && (
+                      <p className="text-xs text-red-500 font-bold text-center bg-red-50 py-2 rounded-lg border border-red-100">
+                        {authError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full py-4 bg-naranja-500 hover:bg-naranja-600 text-white rounded-2xl font-bold uppercase tracking-widest text-xs shadow-lg transition-all disabled:opacity-50"
+                    >
+                      {authLoading ? 'Enviando código...' : 'Enviar código al correo'}
+                    </button>
+                    <div className="text-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => { setAuthMode('login'); setAuthError(null); }}
+                        className="text-[11px] font-semibold text-blush-400 hover:text-naranja-500 underline"
+                      >
+                        ¿Prefieres entrar con contraseña?
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyOtp} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-blush-400 ml-1">Código de 6 dígitos</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="000000"
+                        className="w-full px-5 py-4 bg-blush-50 border-2 border-naranja-300 rounded-2xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-mono text-2xl font-black tracking-[0.45em] text-blush-900"
+                        required
+                      />
+                    </div>
+                    {authError && (
+                      <p className="text-xs text-red-500 font-bold text-center bg-red-50 py-2 rounded-lg border border-red-100">
+                        {authError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={authLoading || otpCode.length < 6}
+                      className="w-full py-4 bg-naranja-500 hover:bg-naranja-600 text-white rounded-2xl font-bold uppercase tracking-widest text-xs shadow-lg transition-all disabled:opacity-50"
+                    >
+                      {authLoading ? 'Verificando...' : 'Verificar y Entrar'}
+                    </button>
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <button
+                        type="button"
+                        onClick={() => { setOtpSent(false); setOtpCode(''); setAuthError(null); }}
+                        className="text-blush-400 hover:text-naranja-500 font-semibold"
+                      >
+                        ← Cambiar correo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSendOtp}
+                        disabled={authLoading}
+                        className="text-naranja-600 hover:underline font-bold"
+                      >
+                        Reenviar código
+                      </button>
+                    </div>
+                  </form>
                 )
-              )}
-
-              <form onSubmit={authMode === 'recovery' ? handleUpdatePassword : handleAuth} className="space-y-4">
+              ) : (
+                <form onSubmit={authMode === 'recovery' ? handleUpdatePassword : handleAuth} className="space-y-4">
                 {authMode !== 'recovery' && (
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-bold uppercase tracking-widest text-blush-400 ml-1">Correo Electrónico</label>
@@ -449,10 +544,23 @@ export default function Header() {
                   {authLoading ? 'PROCESANDO...' : (authMode === 'login' ? 'ENTRAR' : authMode === 'signup' ? 'CREAR CUENTA' : 'GUARDAR CONTRASEÑA')}
                 </button>
               </form>
+              )}
 
-              {authMode !== 'recovery' && (
-                <div className="mt-8 text-center">
+              {authMode !== 'recovery' && authMode !== 'otp' && (
+                <div className="mt-6 text-center space-y-2.5">
                   <button 
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('otp');
+                      setOtpSent(false);
+                      setAuthError(null);
+                    }}
+                    className="block mx-auto text-xs font-bold text-naranja-600 hover:underline"
+                  >
+                    ← Entrar más rápido con código al correo
+                  </button>
+                  <button 
+                    type="button"
                     onClick={() => {
                       setAuthMode(authMode === 'login' ? 'signup' : 'login');
                       setAuthError(null);

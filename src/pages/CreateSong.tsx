@@ -45,6 +45,10 @@ export default function CreateSong() {
   const [generationStatus, setGenerationStatus] = useState<'idle' | 'generating' | 'completed' | 'error'>('idle');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [usePasswordLogin, setUsePasswordLogin] = useState(false);
   const [isLoginLoading, setIsLoginLoading] = useState(false);
 
   // NUEVO: Tipo de embudo por el que entra el usuario (CRO)
@@ -355,21 +359,51 @@ INSTRUCCIONES:
     }
   };
 
-  const handleGoogleLogin = async () => {
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return;
     setIsLoginLoading(true);
+    setOtpError(null);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
         options: {
-          redirectTo: `${window.location.origin}/crear-cancion`,
+          shouldCreateUser: true,
         },
       });
-      if (error) {
-        alert("Error al conectar con Google: " + error.message);
-        setIsLoginLoading(false);
-      }
+      if (error) throw error;
+      setOtpSent(true);
     } catch (err: any) {
-      alert("Error al conectar con Google: " + (err?.message || "Intenta de nuevo"));
+      setOtpError(err?.message || 'No pudimos enviar el código. Intenta de nuevo.');
+    } finally {
+      setIsLoginLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = otpCode.replace(/\D/g, '').trim();
+    if (!cleanEmail || cleanCode.length < 6) {
+      setOtpError('Ingresa el código de 6 dígitos que enviamos a tu correo.');
+      return;
+    }
+    setIsLoginLoading(true);
+    setOtpError(null);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanCode,
+        type: 'email',
+      });
+      if (error) throw error;
+      setShowLoginModal(false);
+      setOtpSent(false);
+      setOtpCode('');
+    } catch (err: any) {
+      setOtpError('Código incorrecto o expirado. Revisa tu correo o solicita uno nuevo.');
+    } finally {
       setIsLoginLoading(false);
     }
   };
@@ -942,64 +976,115 @@ INSTRUCCIONES:
             <button onClick={() => setShowLoginModal(false)} className="absolute top-6 right-6 text-blush-400 hover:text-naranja-500 transition-colors">✕</button>
             <div className="w-16 h-16 bg-blush-50 text-blush-400 rounded-full flex items-center justify-center mx-auto mb-6"><Lock size={32} /></div>
             <h2 className="text-3xl font-serif text-blush-800 mb-2">¡Casi Listo!</h2>
-            <p className="text-ink-600/70 mb-8 text-sm leading-relaxed">Solo entra con tu email para procesar tu canción. <br/><span className="text-naranja-500 font-bold italic">¡No perderás nada de lo que escribiste!</span></p>
-            
-            {typeof navigator !== 'undefined' && /FBAN|FBAV|FB_IAB|Instagram|TikTok|BytedanceWebview|Musical_ly|Line\//i.test(navigator.userAgent || '') ? (
-              <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 text-center leading-snug">
-                💡 Entra rápido con tu correo aquí abajo (si prefieres Google, abre este enlace en Safari o Chrome).
-              </div>
-            ) : (
-              <div className="mb-5 space-y-4">
-                <button
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  disabled={isLoginLoading}
-                  className="w-full py-3.5 px-4 bg-white hover:bg-gray-50 text-gray-800 border-2 border-gray-200 hover:border-gray-300 rounded-xl font-bold text-sm flex items-center justify-center gap-3 shadow-sm transition-all active:scale-[0.98] disabled:opacity-50"
-                >
-                  <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-                    <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
-                    <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
-                    <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
-                    <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
-                  </svg>
-                  <span>Continuar con Google en 1 toque</span>
-                </button>
+            <p className="text-ink-600/70 mb-6 text-sm leading-relaxed">
+              {usePasswordLogin
+                ? 'Entra con tu correo y contraseña.'
+                : otpSent
+                  ? <>Te enviamos un código de 6 dígitos a <strong className="text-blush-800">{email}</strong>.</>
+                  : <>Ingresa tu correo y te enviaremos un <strong>código de 6 dígitos</strong> para guardar tu canción.</>}
+              <br />
+              <span className="text-naranja-500 font-bold italic">¡No perderás nada de lo que escribiste!</span>
+            </p>
 
-                <div className="relative flex items-center justify-center">
-                  <div className="border-t border-blush-100 w-full" />
-                  <span className="bg-white px-3 text-[10px] font-bold uppercase tracking-widest text-blush-300 shrink-0">
-                    o usa tu correo
-                  </span>
-                  <div className="border-t border-blush-100 w-full" />
-                </div>
+            {otpError && (
+              <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {otpError}
               </div>
             )}
 
-            <form onSubmit={handleEmailLogin} className="space-y-4">
-              <input 
-                type="email" 
-                placeholder="tu@email.com" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-4 bg-blush-50 border border-blush-200 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-medium"
-                required
-              />
-              <input 
-                type="password" 
-                placeholder="Escoge una contraseña" 
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-4 bg-blush-50 border border-blush-200 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-medium"
-                required
-              />
-              <button 
-                type="submit" 
-                disabled={isLoginLoading}
-                className="w-full py-4 bg-naranja-500 text-white rounded-xl font-bold tracking-widest hover:bg-naranja-600 transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {isLoginLoading ? <RefreshCw className="animate-spin" size={20} /> : "ENTRAR / REGISTRARSE"}
-              </button>
-            </form>
+            {!usePasswordLogin ? (
+              !otpSent ? (
+                <form onSubmit={handleSendOtp} className="space-y-4">
+                  <input
+                    type="email"
+                    placeholder="tu@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-4 py-4 bg-blush-50 border border-blush-200 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-medium"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoginLoading}
+                    className="w-full py-4 bg-naranja-500 text-white rounded-xl font-bold tracking-widest hover:bg-naranja-600 transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {isLoginLoading ? <RefreshCw className="animate-spin" size={20} /> : "ENVIAR CÓDIGO AL CORREO"}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="000000"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="w-full px-4 py-4 bg-blush-50 border-2 border-naranja-300 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-mono text-2xl font-black tracking-[0.45em] text-blush-900"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoginLoading || otpCode.length < 6}
+                    className="w-full py-4 bg-naranja-500 text-white rounded-xl font-bold tracking-widest hover:bg-naranja-600 transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {isLoginLoading ? <RefreshCw className="animate-spin" size={20} /> : "VERIFICAR Y CONTINUAR"}
+                  </button>
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <button
+                      type="button"
+                      onClick={() => { setOtpSent(false); setOtpCode(''); setOtpError(null); }}
+                      className="text-blush-400 hover:text-naranja-500 font-semibold"
+                    >
+                      ← Cambiar correo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendOtp}
+                      disabled={isLoginLoading}
+                      className="text-naranja-600 hover:underline font-bold"
+                    >
+                      Reenviar código
+                    </button>
+                  </div>
+                </form>
+              )
+            ) : (
+              <form onSubmit={handleEmailLogin} className="space-y-4">
+                <input 
+                  type="email" 
+                  placeholder="tu@email.com" 
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-4 py-4 bg-blush-50 border border-blush-200 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-medium"
+                  required
+                />
+                <input 
+                  type="password" 
+                  placeholder="Tu contraseña" 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-4 bg-blush-50 border border-blush-200 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-medium"
+                  required
+                />
+                <button 
+                  type="submit" 
+                  disabled={isLoginLoading}
+                  className="w-full py-4 bg-naranja-500 text-white rounded-xl font-bold tracking-widest hover:bg-naranja-600 transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isLoginLoading ? <RefreshCw className="animate-spin" size={20} /> : "ENTRAR"}
+                </button>
+              </form>
+            )}
+
+            <button
+              type="button"
+              onClick={() => { setUsePasswordLogin(!usePasswordLogin); setOtpError(null); }}
+              className="mt-5 text-[11px] text-blush-400 hover:text-naranja-500 font-semibold underline"
+            >
+              {usePasswordLogin ? 'Prefiero entrar con código al correo (sin contraseña)' : '¿Ya tienes contraseña? Entra con contraseña'}
+            </button>
           </div>
         </div>
       )}
