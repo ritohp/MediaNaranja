@@ -635,8 +635,8 @@ export default function PublicGiftPlayer() {
     );
   }
 
-  // PANTALLA DE BLOQUEO DE PRIVACIDAD SI AÚN NO ESTÁ PAGADO Y NO ES EL CREADOR
-  if (!isPaid && !isCreator && !isExplicitDemo) {
+  // PANTALLA DE BLOQUEO DE PRIVACIDAD: SOLO EL CREADOR PUEDE VER UN REGALO NO PAGADO
+  if (!isPaid && !isCreator) {
     return (
       <div className="min-h-screen bg-[#080808] text-white flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
         {/* Fondo con foto difuminada para ambientación */}

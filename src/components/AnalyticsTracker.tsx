@@ -54,16 +54,35 @@ const getDeviceInfo = () => {
   return { os, browser, deviceType };
 };
 
+const safeUuid = () => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {}
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
+
+let hasTrackedInitialMetaPageView = false;
+
 export default function AnalyticsTracker() {
   const location = useLocation();
 
   useEffect(() => {
-    // Truco para excluir dispositivos de los administradores
-    if (location.search.includes('ignore_me=true')) {
-      localStorage.setItem('mn_ignore_analytics', 'true');
-    }
+    let isIgnored = false;
+    try {
+      // Truco para excluir dispositivos de los administradores
+      if (location.search.includes('ignore_me=true')) {
+        localStorage.setItem('mn_ignore_analytics', 'true');
+      }
+      isIgnored = localStorage.getItem('mn_ignore_analytics') === 'true';
+    } catch {}
 
-    if (location.pathname.startsWith('/admin') || localStorage.getItem('mn_ignore_analytics') === 'true') {
+    if (location.pathname.startsWith('/admin') || isIgnored) {
       return;
     }
 
@@ -75,16 +94,26 @@ export default function AnalyticsTracker() {
       initTikTokPixel(TIKTOK_PIXEL_ID);
     }
 
-    let visitorId = localStorage.getItem('mn_visitor_id');
-    if (!visitorId) {
-      visitorId = crypto.randomUUID();
-      localStorage.setItem('mn_visitor_id', visitorId);
+    let visitorId: string | null = null;
+    try {
+      visitorId = localStorage.getItem('mn_visitor_id');
+      if (!visitorId) {
+        visitorId = safeUuid();
+        localStorage.setItem('mn_visitor_id', visitorId);
+      }
+    } catch {
+      visitorId = safeUuid();
     }
 
-    let sessionId = sessionStorage.getItem('mn_session_id');
-    if (!sessionId) {
-      sessionId = crypto.randomUUID();
-      sessionStorage.setItem('mn_session_id', sessionId);
+    let sessionId: string | null = null;
+    try {
+      sessionId = sessionStorage.getItem('mn_session_id');
+      if (!sessionId) {
+        sessionId = safeUuid();
+        sessionStorage.setItem('mn_session_id', sessionId);
+      }
+    } catch {
+      sessionId = safeUuid();
     }
 
     const { os, browser, deviceType } = getDeviceInfo();
@@ -108,9 +137,13 @@ export default function AnalyticsTracker() {
           event_details: email ? { email } : {}
         });
 
-        // Evento PageView en Pixeles
-        if (META_PIXEL_ID && window.fbq) {
-          window.fbq('track', 'PageView');
+        // Evento PageView en Meta Pixel para navegaciones SPA (evita duplicar la 1ra carga de index.html)
+        if (window.fbq) {
+          if (hasTrackedInitialMetaPageView) {
+            window.fbq('track', 'PageView');
+          } else {
+            hasTrackedInitialMetaPageView = true;
+          }
         }
         if (TIKTOK_PIXEL_ID && window.ttq) {
           window.ttq.page();

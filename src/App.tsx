@@ -16,10 +16,12 @@ import PublicGiftPlayer from './pages/PublicGiftPlayer';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import Footer from './components/Footer';
+import ErrorBoundary from './components/ErrorBoundary';
 
 function App() {
   return (
-    <Router>
+    <ErrorBoundary>
+      <Router>
       <AnalyticsTracker />
       <div className="min-h-screen relative overflow-hidden bg-[#FDF7F8]">
         <Header />
@@ -48,7 +50,8 @@ function App() {
         </Routes>
         <Footer />
       </div>
-    </Router>
+      </Router>
+    </ErrorBoundary>
   );
 }
 
