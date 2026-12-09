@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingCart, User as UserIcon, LogOut, Coins, Heart, Menu, X } from 'lucide-react';
+import { ShoppingCart, User as UserIcon, LogOut, Heart, Menu, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import type { User } from '@supabase/supabase-js';
@@ -235,10 +235,11 @@ export default function Header() {
             <div className="flex items-center gap-4 text-blush-600">
               {user ? (
                 <div className="flex items-center gap-4 border-l border-blush-100 pl-4">
-                  {tokens !== null && (
-                    <div className="flex items-center gap-1.5 bg-naranja-50 px-3 py-1.5 rounded-full border border-naranja-200 text-naranja-600 shadow-sm" title="Tus Tokens">
-                      <Coins size={14} />
-                      <span className="text-xs font-black">{tokens}</span>
+                  {tokens !== null && tokens > 0 && (
+                    <div className="flex items-center gap-1.5 bg-naranja-50 px-3 py-1.5 rounded-full border border-naranja-200 text-naranja-600 shadow-sm" title="Canción gratuita disponible">
+                      <span className="text-[11px] font-black whitespace-nowrap">
+                        ✨ {tokens === 1 ? '1 Canción Gratis' : `${tokens} Canciones Gratis`}
+                      </span>
                     </div>
                   )}
                   <div className="flex items-center gap-2">
@@ -263,10 +264,9 @@ export default function Header() {
 
           {/* Botón Menú Móvil */}
           <div className="flex md:hidden items-center gap-4">
-            {user && tokens !== null && (
-              <div className="flex items-center gap-1.5 bg-naranja-50 px-3 py-1.5 rounded-full border border-naranja-200 text-naranja-600 shadow-sm">
-                <Coins size={14} />
-                <span className="text-xs font-black">{tokens}</span>
+            {user && tokens !== null && tokens > 0 && (
+              <div className="flex items-center gap-1 bg-naranja-50 px-2.5 py-1 rounded-full border border-naranja-200 text-naranja-600 shadow-sm">
+                <span className="text-[10px] font-black whitespace-nowrap">✨ {tokens === 1 ? '1 Gratis' : `${tokens} Gratis`}</span>
               </div>
             )}
             <button 
@@ -305,13 +305,12 @@ export default function Header() {
                       <span className="text-[10px] uppercase tracking-wider text-blush-400 font-bold">Mi Perfil</span>
                     </div>
                   </div>
-                  {tokens !== null && (
+                  {tokens !== null && tokens > 0 && (
                     <div className="flex items-center justify-between mt-4 pt-4 border-t border-blush-200/50">
-                      <span className="text-xs font-medium text-ink-600">Tokens disponibles</span>
-                      <div className="flex items-center gap-1.5 text-naranja-600">
-                        <Coins size={14} />
-                        <span className="text-sm font-black">{tokens}</span>
-                      </div>
+                      <span className="text-xs font-medium text-ink-600">Creación gratuita</span>
+                      <span className="text-xs font-black text-naranja-600">
+                        ✨ {tokens === 1 ? '1 disponible' : `${tokens} disponibles`}
+                      </span>
                     </div>
                   )}
                 </div>

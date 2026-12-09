@@ -940,14 +940,18 @@ export default function MemoryCustomizer() {
                           <div className="pt-1">
                             <audio 
                               key={selectedVersion === 1 
-                                ? (selectedSong.audio_url || selectedSong.demo_url) 
-                                : (selectedSong.form_data?.version2?.audio_url || selectedSong.form_data?.version2?.demo_url)}
+                                ? (selectedSong.demo_url || selectedSong.audio_url || 'v1') 
+                                : (selectedSong.form_data?.version2?.demo_url || selectedSong.form_data?.version2?.audio_url || 'v2')}
                               src={
                                 (() => {
-                                  const raw = selectedVersion === 1 
-                                    ? (selectedSong.audio_url || selectedSong.demo_url) 
-                                    : (selectedSong.form_data?.version2?.audio_url || selectedSong.form_data?.version2?.demo_url);
-                                  if (!raw || raw.includes('tempfile.aiquickdraw.com') || raw.includes('cloudinary.com/demo')) {
+                                  const preview = selectedVersion === 1
+                                    ? (selectedSong.demo_url || '')
+                                    : (selectedSong.form_data?.version2?.demo_url || '');
+                                  const fallbackAudio = selectedVersion === 1
+                                    ? (selectedSong.audio_url || '')
+                                    : (selectedSong.form_data?.version2?.audio_url || '');
+                                  const raw = preview || (!fallbackAudio.startsWith('master:') ? fallbackAudio : '');
+                                  if (!raw || raw.startsWith('master:') || raw.includes('tempfile.aiquickdraw.com') || raw.includes('cloudinary.com/demo')) {
                                     return '/audio/love_song_sample.mp3';
                                   }
                                   return raw;
@@ -962,8 +966,16 @@ export default function MemoryCustomizer() {
                         <div className="pt-2 border-t border-zinc-800">
                           <p className="text-[10px] text-zinc-400 mb-2">Versión única disponible de tu canción:</p>
                           <audio 
-                            key={selectedSong.audio_url || selectedSong.demo_url}
-                            src={selectedSong.audio_url || selectedSong.demo_url || '/audio/love_song_sample.mp3'}
+                            key={selectedSong.demo_url || selectedSong.audio_url || 'single'}
+                            src={
+                              (() => {
+                                const raw = selectedSong.demo_url || (!selectedSong.audio_url?.startsWith('master:') ? selectedSong.audio_url : '');
+                                if (!raw || raw.startsWith('master:') || raw.includes('tempfile.aiquickdraw.com') || raw.includes('cloudinary.com/demo')) {
+                                  return '/audio/love_song_sample.mp3';
+                                }
+                                return raw;
+                              })()
+                            }
                             controls
                             className="w-full h-9 rounded-lg"
                           />
