@@ -1204,7 +1204,7 @@ export default function MemoryCustomizer() {
           {/* CONTENEDOR DE CAPTURA HTML2CANVAS / HTML-TO-IMAGE */}
           <div 
             id="capture-area" 
-            className={`w-full max-w-[550px] aspect-[1/1.414] bg-black relative overflow-hidden shadow-2xl rounded-sm select-none ${
+            className={`w-full max-w-[550px] aspect-[1/1.52] bg-black relative overflow-hidden shadow-2xl rounded-sm select-none ${
               theme === 'christmas' ? 'ring-2 ring-amber-400/50' : ''
             }`}
           >
@@ -1257,17 +1257,17 @@ export default function MemoryCustomizer() {
               </div>
             </header>
 
-            {/* CONTENIDO INFERIOR: ESTRUCTURA FLEX PARA EVITAR TODO TIPO DE SOLAPAMIENTO */}
-            <div className="absolute inset-x-7 bottom-4 z-40 flex flex-col justify-end space-y-3">
+            {/* CONTENIDO INFERIOR COMPACTO: MAXIMIZA EL ESPACIO LIBRE PARA LA FOTO PRINCIPAL */}
+            <div className="absolute inset-x-6 bottom-3 z-40 flex flex-col justify-end space-y-2">
               
               {/* BLOQUE DE TÍTULO, BADGES Y SINOPSIS */}
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 {/* BADGE N PAREJAS / ESPECIAL NAVIDAD */}
-                <div className="flex items-center gap-2">
-                  <span className="bg-[#E50914] text-white font-black text-[9px] px-1.5 py-0.5 rounded-xs shadow-md leading-none">
+                <div className="flex items-center gap-1.5">
+                  <span className="bg-[#E50914] text-white font-black text-[8px] px-1.5 py-0.5 rounded-xs shadow-md leading-none">
                     N
                   </span>
-                  <span className={`font-black text-[10px] tracking-[0.25em] uppercase ${
+                  <span className={`font-black text-[9px] tracking-[0.22em] uppercase ${
                     theme === 'christmas' ? 'text-amber-300' : 'text-white/90'
                   }`}>
                     {theme === 'christmas' ? '🎄 ESPECIAL DE NAVIDAD 2026' : 'PAREJAS'}
@@ -1275,51 +1275,41 @@ export default function MemoryCustomizer() {
                 </div>
 
                 {/* NOMBRES DE LOS PROTAGONISTAS */}
-                <h2 className="text-5xl font-script text-white leading-tight drop-shadow-xl py-0.5">
+                <h2 className="text-4xl font-script text-white leading-none drop-shadow-xl py-0.5">
                   {names || "Nombre & Nombre"}
                 </h2>
 
-                {/* FILA DE BADGES */}
-                <div className="flex items-center gap-2.5 text-[11px] font-bold text-white/90">
+                {/* FILA DE BADGES + TOP 10 EN UNA SOLA LÍNEA COMPACTA */}
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-white/90">
                   <span className="text-emerald-400 font-extrabold">Juntos Desde {date || "2015"}</span>
-                  <span className="bg-emerald-600 text-white px-1 py-0.2 rounded-[2px] text-[9px] font-black">L</span>
-                  <span className="text-white/80 text-[10px]">1° Gran Amor</span>
-                  <span className="border border-white/40 px-1 py-0.2 rounded-[2px] text-[8px] font-bold text-white/70">HD</span>
-                </div>
-
-                {/* TOP 10 RANKING */}
-                <div className="flex items-center gap-2">
-                  <span className="bg-[#E50914] text-white font-black text-[8px] px-1 py-0.5 rounded-[2px] tracking-tighter">
+                  <span className="bg-emerald-600 text-white px-1 rounded-[2px] text-[8px] font-black">L</span>
+                  <span className="text-white/80 text-[9px]">1° Gran Amor</span>
+                  <span className="border border-white/40 px-1 rounded-[2px] text-[7.5px] font-bold text-white/70">HD</span>
+                  <span className="bg-[#E50914] text-white font-black text-[7.5px] px-1 py-0.5 rounded-[2px] tracking-tighter">
                     TOP 10
-                  </span>
-                  <span className="text-white font-bold text-[10px] tracking-wide">
-                    Las Mejores Parejas Del Mundo
                   </span>
                 </div>
 
                 {/* SINOPSIS / TEXTO DE AMOR */}
-                <p className="text-[10px] sm:text-[10.5px] text-white/85 font-normal leading-relaxed max-w-[430px] drop-shadow-md pr-2 line-clamp-3">
+                <p className="text-[9.5px] text-white/85 font-normal leading-snug max-w-[440px] drop-shadow-md pr-2 line-clamp-2">
                   {synopsis}
                 </p>
 
                 {/* BOTONES INTERFAZ NETFLIX + CRÉDITOS */}
-                <div className="flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-2">
-                    <div className="px-4 py-1.5 bg-white text-black rounded font-black text-[10px] uppercase tracking-wider flex items-center gap-1 shadow-md">
+                <div className="flex items-center justify-between pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <div className="px-3.5 py-1 bg-white text-black rounded font-black text-[9.5px] uppercase tracking-wider flex items-center gap-1 shadow-md">
                       <span>▶</span> Play
                     </div>
-                    <div className="px-3.5 py-1.5 bg-white/20 backdrop-blur-md text-white rounded font-bold text-[10px] uppercase tracking-wider border border-white/20 flex items-center gap-1">
+                    <div className="px-3 py-1 bg-white/20 backdrop-blur-md text-white rounded font-bold text-[9.5px] uppercase tracking-wider border border-white/20 flex items-center gap-1">
                       <span>✓</span> Favorito
                     </div>
-                    <div className="w-6 h-6 rounded-full bg-white/20 border border-white/30 flex items-center justify-center text-[10px] text-white">
+                    <div className="w-5 h-5 rounded-full bg-white/20 border border-white/30 flex items-center justify-center text-[9px] text-white">
                       👍
-                    </div>
-                    <div className="w-6 h-6 rounded-full bg-white/20 border border-white/30 flex items-center justify-center text-[10px] text-white">
-                      👎
                     </div>
                   </div>
 
-                  <div className="text-right text-[8px] sm:text-[8.5px] text-white/70 leading-tight">
+                  <div className="text-right text-[8px] text-white/70 leading-tight">
                     {authorName && <div><span className="opacity-70">Escrito por:</span> {authorName}</div>}
                     {recipientName && <div><span className="opacity-70">Destinado a:</span> {recipientName}</div>}
                   </div>
@@ -1327,44 +1317,44 @@ export default function MemoryCustomizer() {
               </div>
 
               {/* SECCIÓN INFERIOR SEPARADA: NUESTROS MEJORES MOMENTOS + CÓDIGO QR */}
-              <div className="pt-2.5 border-t border-white/15">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className={`text-[10.5px] font-black uppercase tracking-wider ${
+              <div className="pt-2 border-t border-white/15">
+                <div className="flex items-center justify-between mb-1.5">
+                  <h4 className={`text-[9.5px] font-black uppercase tracking-wider ${
                     theme === 'christmas' ? 'text-amber-200' : 'text-white'
                   }`}>
                     {theme === 'christmas' ? 'Nuestros Momentos Favoritos 2026' : 'Nuestros Mejores Momentos'}
                   </h4>
-                  <span className="text-[8px] text-white/60 font-mono tracking-widest uppercase">
+                  <span className="text-[7.5px] text-white/60 font-mono tracking-widest uppercase">
                     Escanea para escuchar 🎵
                   </span>
                 </div>
 
-                <div className="grid grid-cols-5 gap-2.5 items-end">
+                <div className="grid grid-cols-5 gap-2 items-end">
                   {galleryPhotos.slice(0, 4).map((photo, i) => (
                     <div 
                       key={i} 
-                      className="aspect-[3/4] bg-zinc-900 rounded-sm border border-white/20 overflow-hidden shadow-lg"
+                      className="aspect-[4/4.6] bg-zinc-900 rounded-sm border border-white/20 overflow-hidden shadow-lg"
                     >
                       {photo ? (
                         <img src={photo} alt={`Momento ${i + 1}`} crossOrigin="anonymous" className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[9px] text-zinc-600 font-bold">
+                        <div className="w-full h-full flex items-center justify-center text-[8.5px] text-zinc-600 font-bold">
                           Foto {i + 1}
                         </div>
                       )}
                     </div>
                   ))}
 
-                  {/* ÚLTIMO SLOT: 5TA FOTO O CÓDIGO QR DE ESCUCHA */}
-                  <div className="aspect-[3/4] bg-white rounded-sm border border-white/30 p-1.5 flex flex-col items-center justify-center shadow-lg relative group overflow-hidden">
+                  {/* ÚLTIMO SLOT: CÓDIGO QR DE ESCUCHA */}
+                  <div className="aspect-[4/4.6] bg-white rounded-sm border border-white/30 p-1 flex flex-col items-center justify-center shadow-lg relative group overflow-hidden">
                     <QRCodeSVG
                       value={publicGiftUrl}
-                      size={64}
+                      size={56}
                       level="M"
                       fgColor="#000000"
                       bgColor="#ffffff"
                     />
-                    <span className="text-[7px] font-black text-black uppercase tracking-tighter mt-1">
+                    <span className="text-[6.5px] font-black text-black uppercase tracking-tighter mt-0.5">
                       Escanéame
                     </span>
                   </div>
