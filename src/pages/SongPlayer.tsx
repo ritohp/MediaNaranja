@@ -41,8 +41,9 @@ export default function SongPlayer() {
   const [resolvedMasterUrl, setResolvedMasterUrl] = useState<string | null>(null);
   const [canClaimSecondChance, setCanClaimSecondChance] = useState(false);
   const [showSecondChanceModal, setShowSecondChanceModal] = useState(false);
+  const [surveyStep, setSurveyStep] = useState<1 | 2>(1);
   const [claimingBonus, setClaimingBonus] = useState(false);
-  const [bonusReason, setBonusReason] = useState('Probar otro ritmo o género musical');
+  const [bonusReason, setBonusReason] = useState('Cambiar el género o ritmo');
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const pdfRef = useRef<HTMLDivElement | null>(null);
@@ -1080,11 +1081,12 @@ export default function SongPlayer() {
                   type="button"
                   onClick={() => {
                     setShowDemoModal(false);
+                    setSurveyStep(1);
                     setShowSecondChanceModal(true);
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition-all cursor-pointer"
+                  className="w-full py-2 px-4 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-stone-600 text-xs font-semibold transition-all cursor-pointer"
                 >
-                  🎁 ¿No te enamoró al 100%? Te regalamos 1 nueva canción GRATIS
+                  ¿No era lo que esperabas o le cambiarías algo? Cuéntanos
                 </button>
               )}
               <div>
@@ -1101,57 +1103,117 @@ export default function SongPlayer() {
         </div>
       )}
 
-      {/* Modal de Regalo de Segunda Oportunidad (+1 crédito sorpresa) */}
+      {/* Encuesta indirecta de satisfacción en 2 pasos -> Sorpresa de 2da oportunidad */}
       {showSecondChanceModal && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 animate-in fade-in zoom-in duration-300">
           <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setShowSecondChanceModal(false)}></div>
-          <div className="bg-white rounded-[2rem] p-7 md:p-9 max-w-md w-full shadow-2xl relative z-10 border border-amber-200 text-center space-y-5">
-            <div className="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl shadow-inner">
-              🎁
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-xl md:text-2xl font-serif font-bold text-stone-900">
-                ¡Queremos que te erice la piel!
-              </h3>
-              <p className="text-stone-600 text-xs md:text-sm leading-relaxed">
-                Cuéntanos en 1 clic qué mejorarías y te regalamos <strong>1 nueva canción personalizada completamente gratis</strong> ahora mismo:
-              </p>
-            </div>
-            <div className="space-y-2 text-left">
-              {[
-                'Probar otro ritmo o género musical',
-                'Ajustar detalles o nombres en la letra',
-                'Buscar una melodía más emotiva o romántica'
-              ].map((opt) => (
+          <div className="bg-white rounded-[2rem] p-7 md:p-9 max-w-md w-full shadow-2xl relative z-10 border border-stone-200 text-center space-y-5">
+            {surveyStep === 1 ? (
+              <>
+                <div className="w-14 h-14 bg-naranja-50 text-naranja-600 rounded-full flex items-center justify-center mx-auto text-2xl shadow-inner">
+                  🎧
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xl md:text-2xl font-serif font-bold text-stone-900">
+                    ¿Qué te pareció tu canción?
+                  </h3>
+                  <p className="text-stone-500 text-xs md:text-sm leading-relaxed">
+                    Tu opinión rápida nos ayuda a que cada canción sea realmente especial.
+                  </p>
+                </div>
+                <div className="space-y-2.5 text-left">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSecondChanceModal(false);
+                      setShowDemoModal(true);
+                    }}
+                    className="w-full text-left px-4 py-3.5 rounded-xl border border-stone-200 bg-stone-50 hover:border-emerald-400 hover:bg-emerald-50/50 text-stone-800 text-xs font-bold transition-all cursor-pointer"
+                  >
+                    😍 ¡Me encantó! Solo quiero revisar las opciones para regalarla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBonusReason('Me gustó, pero le cambiaría el ritmo o detalles');
+                      setSurveyStep(2);
+                    }}
+                    className="w-full text-left px-4 py-3.5 rounded-xl border border-stone-200 bg-stone-50 hover:border-naranja-400 hover:bg-naranja-50/40 text-stone-800 text-xs font-bold transition-all cursor-pointer"
+                  >
+                    🤔 Me gustó, pero le cambiaría el estilo, ritmo o detalles
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBonusReason('No era exactamente lo que esperaba');
+                      setSurveyStep(2);
+                    }}
+                    className="w-full text-left px-4 py-3.5 rounded-xl border border-stone-200 bg-stone-50 hover:border-naranja-400 hover:bg-naranja-50/40 text-stone-800 text-xs font-bold transition-all cursor-pointer"
+                  >
+                    😕 No era exactamente lo que imaginaba
+                  </button>
+                </div>
                 <button
-                  key={opt}
                   type="button"
-                  onClick={() => setBonusReason(opt)}
-                  className={`w-full text-left px-4 py-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    bonusReason === opt
-                      ? 'bg-amber-50 border-amber-500 text-amber-950 shadow-sm'
-                      : 'bg-stone-50 border-stone-200 text-stone-700 hover:border-stone-300'
-                  }`}
+                  onClick={() => setShowSecondChanceModal(false)}
+                  className="text-stone-400 hover:text-stone-600 text-xs font-bold uppercase tracking-wider cursor-pointer"
                 >
-                  {bonusReason === opt ? '● ' : '○ '}{opt}
+                  Cerrar
                 </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={handleClaimSecondChance}
-              disabled={claimingBonus}
-              className="w-full py-3.5 bg-gradient-to-r from-naranja-500 to-amber-500 hover:from-naranja-600 hover:to-amber-600 text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-lg transition-all disabled:opacity-50 cursor-pointer"
-            >
-              {claimingBonus ? 'Activando tu regalo...' : '✨ Activar mi canción extra gratis'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSecondChanceModal(false)}
-              className="text-stone-400 hover:text-stone-600 text-xs font-bold uppercase tracking-wider cursor-pointer"
-            >
-              Volver a mi canción actual
-            </button>
+              </>
+            ) : (
+              <>
+                <div className="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl shadow-inner">
+                  🎁
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xl md:text-2xl font-serif font-bold text-stone-900">
+                    ¡Gracias por tu sinceridad!
+                  </h3>
+                  <p className="text-stone-600 text-xs md:text-sm leading-relaxed">
+                    Queremos que de verdad te erice la piel. <strong>¿Qué te parece si te regalamos otra oportunidad completamente gratis</strong> para crear una nueva versión?
+                  </p>
+                </div>
+                <div className="space-y-2 text-left">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400 px-1">
+                    ¿Qué te gustaría ajustar en esta nueva versión?
+                  </p>
+                  {[
+                    'Cambiar el género o ritmo',
+                    'Ajustar detalles o nombres en la letra',
+                    'Buscar una voz o emoción diferente'
+                  ].map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setBonusReason(opt)}
+                      className={`w-full text-left px-4 py-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        bonusReason === opt
+                          ? 'bg-amber-50 border-amber-500 text-amber-950 shadow-sm'
+                          : 'bg-stone-50 border-stone-200 text-stone-700 hover:border-stone-300'
+                      }`}
+                    >
+                      {bonusReason === opt ? '● ' : '○ '}{opt}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleClaimSecondChance}
+                  disabled={claimingBonus}
+                  className="w-full py-3.5 bg-gradient-to-r from-naranja-500 to-amber-500 hover:from-naranja-600 hover:to-amber-600 text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-lg transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  {claimingBonus ? 'Activando tu oportunidad...' : '✨ Sí, quiero intentar de nuevo gratis'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSecondChanceModal(false)}
+                  className="text-stone-400 hover:text-stone-600 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                >
+                  No gracias, me quedo con esta canción
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
