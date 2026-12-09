@@ -749,8 +749,8 @@ export default function PublicGiftPlayer() {
         @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&display=swap');
         .font-script { font-family: 'Dancing Script', cursive; }
         .font-bebas { font-family: 'Bebas Neue', cursive; letter-spacing: 2.5px; }
-        .netflix-gradient-bottom { background: linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0.4) 75%, transparent 100%); }
-        .netflix-gradient-top { background: linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, transparent 100%); }
+        .netflix-gradient-bottom { background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.74) 24%, rgba(0,0,0,0.16) 44%, transparent 60%); }
+        .netflix-gradient-top { background: linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, transparent 100%); }
         @keyframes eqPulse {
           0%, 100% { height: 4px; }
           50% { height: 16px; }
@@ -985,19 +985,19 @@ export default function PublicGiftPlayer() {
       {/* CONTENEDOR PRINCIPAL: PÓSTER CINEMÁTICO VERTICAL LOVEFLIX */}
       {/* Mantiene la proporción alargada 1:1.414 idéntica a la plantilla de impresión para que las fotos verticales luzcan perfectas */}
       <section aria-label="Afiche Loveflix" className="relative z-10 w-full max-w-[560px] mx-auto px-3 sm:px-0 pt-3 sm:pt-5">
-        <div className={`relative w-full aspect-[1/1.414] bg-black rounded-3xl overflow-hidden group ${
+        <div className={`relative w-full aspect-[1/1.56] sm:aspect-[1/1.48] bg-black rounded-3xl overflow-hidden group ${
           isChristmas
             ? 'border-2 border-amber-400/70 ring-4 ring-red-900/40 shadow-[0_25px_70px_-10px_rgba(245,158,11,0.35)]'
             : 'border border-zinc-800/80 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)]'
         }`}>
           
-          {/* FOTO PRINCIPAL VERTICAL DE FONDO */}
+          {/* FOTO PRINCIPAL VERTICAL DE FONDO (encuadre superior para lucir rostros sin texto encima) */}
           <div className="absolute inset-0">
             {memory.main_photo_url ? (
               <img 
                 src={memory.main_photo_url} 
                 alt={memory.names} 
-                className="w-full h-full object-cover object-center"
+                className="w-full h-full object-cover object-[50%_18%]"
               />
             ) : (
               <div className="w-full h-full bg-gradient-to-b from-zinc-800 to-zinc-950 flex items-center justify-center text-zinc-600 font-bold uppercase tracking-widest text-xs">
@@ -1005,9 +1005,9 @@ export default function PublicGiftPlayer() {
               </div>
             )}
 
-            {/* Degradados cinemáticos estilo Netflix */}
+            {/* Degradados cinemáticos estilo Netflix (parte superior despejada para rostros) */}
             <div className="absolute inset-0 netflix-gradient-bottom"></div>
-            <div className="absolute top-0 inset-x-0 h-32 netflix-gradient-top"></div>
+            <div className="absolute top-0 inset-x-0 h-20 netflix-gradient-top"></div>
           </div>
 
           {/* CABECERA LOVEFLIX DENTRO DEL AFICHE (ALINEADA EXACTA A LOS BORDES DE LA FOTO) */}
@@ -1044,15 +1044,15 @@ export default function PublicGiftPlayer() {
             </div>
           </header>
 
-          {/* CONTENIDO INFERIOR DEL AFICHE */}
-          <div className="absolute inset-x-5 sm:inset-x-7 bottom-4 sm:bottom-6 z-20 flex flex-col justify-end space-y-2 sm:space-y-2.5">
+          {/* CONTENIDO INFERIOR DEL AFICHE (compacto abajo para liberar los rostros) */}
+          <div className="absolute inset-x-4 sm:inset-x-7 bottom-3.5 sm:bottom-5 z-20 flex flex-col justify-end space-y-1.5 sm:space-y-2">
             
             {/* BADGE N PAREJAS / ESPECIAL NAVIDAD */}
             <div className="flex items-center gap-2">
               <span className="bg-[#E50914] text-white font-black text-[9px] px-1.5 py-0.5 rounded-xs shadow-md leading-none">
                 N
               </span>
-              <span className={`font-black text-[10px] tracking-[0.25em] uppercase drop-shadow ${
+              <span className={`font-black text-[9px] sm:text-[10px] tracking-[0.22em] uppercase drop-shadow ${
                 isChristmas ? 'text-amber-300' : 'text-white/95'
               }`}>
                 {isChristmas ? '🎄 ESPECIAL DE NAVIDAD • 2026' : 'PAREJAS • SERIE ORIGINAL'}
@@ -1060,7 +1060,7 @@ export default function PublicGiftPlayer() {
             </div>
 
             {/* NOMBRES DE LOS PROTAGONISTAS */}
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-script text-white drop-shadow-2xl leading-tight py-0.5">
+            <h1 className="text-3xl sm:text-5xl md:text-[54px] font-script text-white drop-shadow-2xl leading-none py-0.5">
               {memory.names || "Nuestra Historia de Amor"}
             </h1>
 
@@ -1088,7 +1088,7 @@ export default function PublicGiftPlayer() {
 
             {/* SINOPSIS */}
             {memory.synopsis && (
-              <p className="text-[11px] sm:text-xs text-white/90 font-normal leading-relaxed drop-shadow line-clamp-3">
+              <p className="text-[11px] sm:text-xs text-white/90 font-normal leading-snug drop-shadow line-clamp-2 sm:line-clamp-3">
                 "{memory.synopsis}"
               </p>
             )}

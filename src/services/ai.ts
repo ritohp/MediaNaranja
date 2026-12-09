@@ -341,3 +341,81 @@ NOTAS:
     };
   }
 }
+
+export interface LoveflixExtractedDetails {
+  names: string;
+  recipientName: string;
+  authorName: string;
+  dateText: string;
+  synopsis: string;
+}
+
+export async function extractLoveflixDetails(song: {
+  title?: string;
+  lyrics?: string;
+  form_data?: any;
+}): Promise<LoveflixExtractedDetails | null> {
+  try {
+    const fd = song.form_data || {};
+    const answersText = fd.interviewAnswers && typeof fd.interviewAnswers === 'object'
+      ? Object.values(fd.interviewAnswers).filter(Boolean).join(' | ')
+      : '';
+
+    const sourceSummary = [
+      song.title ? `Título: ${song.title}` : '',
+      fd.nombreDestinatario ? `Destinatario indicado: ${fd.nombreDestinatario}` : '',
+      fd.recipientName ? `Recipient: ${fd.recipientName}` : '',
+      fd.authorName || fd.nombreRemitente ? `Autor indicado: ${fd.authorName || fd.nombreRemitente}` : '',
+      fd.fechaEspecial || fd.fecha ? `Fecha mencionada: ${fd.fechaEspecial || fd.fecha}` : '',
+      fd.initialContext ? `Historia inicial: ${fd.initialContext}` : '',
+      answersText ? `Respuestas de entrevista: ${answersText}` : '',
+      song.lyrics ? `Letra de la canción:\n${song.lyrics.slice(0, 1500)}` : '',
+    ].filter(Boolean).join('\n');
+
+    if (!sourceSummary.trim()) return null;
+
+    const prompt = `Eres el director creativo romántico de "Loveflix" (Media Naranja). Analiza la historia y la letra de esta canción de pareja para rellenar la ficha cinematográfica de su mini página web.
+
+DATOS DE LA CANCIÓN:
+${sourceSummary}
+
+INSTRUCCIONES ESTRICTAS:
+1. Extrae SOLO nombres reales mencionados en los datos (NO inventes nombres). Si detectas ambos nombres de la pareja, ponlos en "names" en formato "Nombre1 & Nombre2". Si solo detectas uno, deja "names" como "".
+2. "recipientName": nombre de la persona a quien va dirigida la canción (o "" si no aparece).
+3. "authorName": nombre de quien dedica/escribe la canción (o "" si no aparece).
+4. "dateText": año o fecha especial juntos si aparece (ej. "2021" o "14 Feb 2022"), o "" si no se menciona ningún año.
+5. "synopsis": redacta una SINOPSIS DE AMOR cinematográfica, romántica, cálida y emotiva estilo Netflix (2 a 3 frases cortas, máximo 250 caracteres) inspirada fielmente en los detalles reales de su historia y su canción. Que suene poética y lista para emocionar a su pareja, sin inventar hechos que no existan.
+
+RESPONDE ÚNICAMENTE CON UN JSON VÁLIDO (SIN MARKDOWN NI TEXTO EXTRA):
+{
+  "names": "",
+  "recipientName": "",
+  "authorName": "",
+  "dateText": "",
+  "synopsis": ""
+}`;
+
+    const { data, error } = await supabase.functions.invoke('generate-lyrics', {
+      body: { prompt }
+    });
+
+    if (error || !data?.text) return null;
+
+    const text = data.text as string;
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start === -1 || end === -1) return null;
+
+    const parsed = JSON.parse(text.substring(start, end + 1));
+    return {
+      names: typeof parsed.names === 'string' ? parsed.names.trim() : '',
+      recipientName: typeof parsed.recipientName === 'string' ? parsed.recipientName.trim() : '',
+      authorName: typeof parsed.authorName === 'string' ? parsed.authorName.trim() : '',
+      dateText: typeof parsed.dateText === 'string' ? parsed.dateText.trim() : '',
+      synopsis: typeof parsed.synopsis === 'string' ? parsed.synopsis.trim().slice(0, 320) : '',
+    };
+  } catch (err) {
+    console.warn('Could not extract Loveflix details with AI:', err);
+    return null;
+  }
+}

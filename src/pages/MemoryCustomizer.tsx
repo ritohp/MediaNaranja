@@ -15,6 +15,7 @@ import {
   createDefaultVouchers,
 } from '../config/loveflixThemes';
 import type { LoveflixTheme, LoveflixVoucher } from '../config/loveflixThemes';
+import { extractLoveflixDetails } from '../services/ai';
 
 export default function MemoryCustomizer() {
   const { id } = useParams();
@@ -26,6 +27,7 @@ export default function MemoryCustomizer() {
 
   const [user, setUser] = useState<any>(null);
   const [loadingMemory, setLoadingMemory] = useState(true);
+  const [isAutoFillingAi, setIsAutoFillingAi] = useState(false);
 
   // Tema visual (Clásico vs Especial de Navidad) y 3 Vales Interactivos
   const [theme, setTheme] = useState<LoveflixTheme>(themeParam);
@@ -231,6 +233,40 @@ export default function MemoryCustomizer() {
     // Cargar foto principal si no hay ninguna foto subida
     if (!mainPhoto && formData.custom_photo_url) {
       setMainPhoto(formData.custom_photo_url);
+    }
+
+    // Enriquecimiento inteligente con IA (detecta nombres, año, destinatario, autor y redacta sinopsis romántica)
+    const isRecipientDefault = !recipientName || recipientName === 'Emily Willians';
+    const isAuthorDefault = !authorName || authorName === 'Adam Foster';
+    if (!id && (isNamesDefault || isSynopsisDefault || isDateDefault || isRecipientDefault || isAuthorDefault)) {
+      setIsAutoFillingAi(true);
+      extractLoveflixDetails(s)
+        .then((extracted) => {
+          if (!extracted) return;
+          if (extracted.names && isNamesDefault) setNames(extracted.names);
+          if (extracted.recipientName && isRecipientDefault) setRecipientName(extracted.recipientName);
+          if (extracted.authorName && isAuthorDefault) setAuthorName(extracted.authorName);
+          if (extracted.dateText && isDateDefault) setDate(extracted.dateText);
+          if (extracted.synopsis && isSynopsisDefault) setSynopsis(extracted.synopsis);
+        })
+        .finally(() => setIsAutoFillingAi(false));
+    }
+  };
+
+  const handleRegenerateSynopsisAi = async () => {
+    if (!selectedSong || isAutoFillingAi) return;
+    setIsAutoFillingAi(true);
+    try {
+      const extracted = await extractLoveflixDetails(selectedSong);
+      if (extracted?.synopsis) {
+        setSynopsis(extracted.synopsis);
+      }
+      if (extracted?.names && (!names || names === 'Adam & Emily')) setNames(extracted.names);
+      if (extracted?.recipientName && (!recipientName || recipientName === 'Emily Willians')) setRecipientName(extracted.recipientName);
+      if (extracted?.authorName && (!authorName || authorName === 'Adam Foster')) setAuthorName(extracted.authorName);
+      if (extracted?.dateText && (!date || date === '2015')) setDate(extracted.dateText);
+    } finally {
+      setIsAutoFillingAi(false);
     }
   };
 
@@ -838,14 +874,27 @@ export default function MemoryCustomizer() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
-                      Sinopsis / Historia de Amor (Párrafo Central)
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                        Sinopsis / Historia de Amor (Párrafo Central)
+                      </label>
+                      {selectedSong && (
+                        <button
+                          type="button"
+                          onClick={handleRegenerateSynopsisAi}
+                          disabled={isAutoFillingAi}
+                          className="text-[10px] font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Sparkles size={11} className={isAutoFillingAi ? 'animate-spin' : ''} />
+                          {isAutoFillingAi ? 'Redactando con IA...' : 'Mejorar con IA'}
+                        </button>
+                      )}
+                    </div>
                     <textarea
                       value={synopsis}
                       onChange={(e) => setSynopsis(e.target.value)}
                       rows={4}
-                      placeholder="Escribe la historia o anécdota..."
+                      placeholder={isAutoFillingAi ? "✨ Redactando tu sinopsis romántica con base en tu canción..." : "Escribe la historia o anécdota..."}
                       className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-sm focus:border-red-600 outline-none transition-colors resize-none leading-relaxed"
                     ></textarea>
                   </div>
@@ -1166,16 +1215,16 @@ export default function MemoryCustomizer() {
                   src={mainPhoto} 
                   alt="Pareja" 
                   crossOrigin="anonymous" 
-                  className="w-full h-full object-cover object-center" 
+                  className="w-full h-full object-cover object-[50%_18%]" 
                 />
               ) : (
                 <div className="w-full h-full bg-gradient-to-b from-zinc-800 to-zinc-950 flex items-center justify-center text-zinc-600 text-xs font-bold uppercase tracking-widest">
                   [Sube la Foto Principal]
                 </div>
               )}
-              {/* Degradados cinemáticos estilo Netflix */}
-              <div className="absolute inset-0 netflix-gradient-bottom"></div>
-              <div className="absolute top-0 inset-x-0 h-28 netflix-gradient-top"></div>
+              {/* Degradados cinemáticos estilo Netflix (parte superior despejada para rostros) */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 via-[32%] to-transparent"></div>
+              <div className="absolute top-0 inset-x-0 h-20 bg-gradient-to-b from-black/55 to-transparent"></div>
             </div>
 
             {/* HEADER LOVEFLIX ESTILO NETFLIX */}
