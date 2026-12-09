@@ -387,7 +387,7 @@ INSTRUCCIONES:
     const cleanEmail = email.trim().toLowerCase();
     const cleanCode = otpCode.replace(/\D/g, '').trim();
     if (!cleanEmail || cleanCode.length < 6) {
-      setOtpError('Ingresa el código de 6 dígitos que enviamos a tu correo.');
+      setOtpError('Ingresa el código de verificación que enviamos a tu correo.');
       return;
     }
     setIsLoginLoading(true);
@@ -990,8 +990,8 @@ INSTRUCCIONES:
               {usePasswordLogin
                 ? 'Entra con tu correo y contraseña.'
                 : otpSent
-                  ? <>Te enviamos un código de 6 dígitos a <strong className="text-blush-800">{email}</strong>.</>
-                  : <>Ingresa tu correo y te enviaremos un <strong>código de 6 dígitos</strong> para guardar tu canción.</>}
+                  ? <>Te enviamos un código de verificación a <strong className="text-blush-800">{email}</strong>. <span className="block text-xs text-ink-600/60 mt-1">(Si usas Hotmail/Outlook, revisa también Correo no deseado / Spam)</span></>
+                  : <>Ingresa tu correo y te enviaremos un <strong>código de verificación</strong> para guardar tu canción.</>}
               <br />
               <span className="text-naranja-500 font-bold italic">¡No perderás nada de lo que escribiste!</span>
             </p>
@@ -1027,11 +1027,11 @@ INSTRUCCIONES:
                     type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    maxLength={6}
-                    placeholder="000000"
+                    maxLength={8}
+                    placeholder="00000000"
                     value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className="w-full px-4 py-4 bg-blush-50 border-2 border-naranja-300 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-mono text-2xl font-black tracking-[0.45em] text-blush-900"
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    className="w-full px-4 py-4 bg-blush-50 border-2 border-naranja-300 rounded-xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-mono text-2xl font-black tracking-[0.25em] text-blush-900"
                     required
                   />
                   <button

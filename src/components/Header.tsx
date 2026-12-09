@@ -170,7 +170,7 @@ export default function Header() {
     const cleanEmail = email.trim().toLowerCase();
     const cleanCode = otpCode.replace(/\D/g, '').trim();
     if (!cleanEmail || cleanCode.length < 6) {
-      setAuthError('Ingresa el código de 6 dígitos que enviamos a tu correo.');
+      setAuthError('Ingresa el código de verificación que enviamos a tu correo.');
       return;
     }
     setAuthLoading(true);
@@ -394,8 +394,8 @@ export default function Header() {
                 <p className="text-ink-600/70 text-sm mt-2">
                   {authMode === 'otp'
                     ? (otpSent
-                        ? `Enviamos un código de 6 dígitos a ${email}`
-                        : 'Escribe tu correo y te enviaremos un código de 6 dígitos (sin contraseñas).')
+                        ? `Enviamos un código de verificación a ${email}. Revisa también tu carpeta de Spam / Correo no deseado.`
+                        : 'Escribe tu correo y te enviaremos un código de acceso rápido (sin contraseñas).')
                     : authMode === 'login' 
                       ? 'Entra para ver tus canciones y recuerdos.' 
                       : authMode === 'signup' 
@@ -443,16 +443,16 @@ export default function Header() {
                 ) : (
                   <form onSubmit={handleVerifyOtp} className="space-y-4">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-bold uppercase tracking-widest text-blush-400 ml-1">Código de 6 dígitos</label>
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-blush-400 ml-1">Código de verificación</label>
                       <input
                         type="text"
                         inputMode="numeric"
                         autoComplete="one-time-code"
-                        maxLength={6}
+                        maxLength={8}
                         value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                        placeholder="000000"
-                        className="w-full px-5 py-4 bg-blush-50 border-2 border-naranja-300 rounded-2xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-mono text-2xl font-black tracking-[0.45em] text-blush-900"
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                        placeholder="00000000"
+                        className="w-full px-4 py-4 bg-blush-50 border-2 border-naranja-300 rounded-2xl outline-none focus:ring-2 focus:ring-naranja-400 transition-all text-center font-mono text-2xl font-black tracking-[0.25em] text-blush-900"
                         required
                       />
                     </div>
