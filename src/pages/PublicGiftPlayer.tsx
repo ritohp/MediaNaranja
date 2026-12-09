@@ -1457,16 +1457,30 @@ export default function PublicGiftPlayer() {
                           <span className="text-[10px] text-zinc-500 font-mono">
                             {voucher.completed_at ? `✓ ${voucher.completed_at}` : '✓ Recuerdo guardado'}
                           </span>
-                          <label className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer">
-                            {isUploading ? 'Subiendo...' : 'Cambiar foto'}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              disabled={isUploading}
-                              onChange={(e) => handleUploadVoucherPhoto(voucher.id, e)}
-                            />
-                          </label>
+                          {isCreator ? (
+                            <label className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer">
+                              {isUploading ? 'Subiendo...' : 'Cambiar foto'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                disabled={isUploading}
+                                onChange={(e) => handleUploadVoucherPhoto(voucher.id, e)}
+                              />
+                            </label>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setVoucherFeedback(
+                                  '🔒 Por seguridad de su recuerdo, una vez guardada la foto solo quien creó este Loveflix puede cambiarla iniciando sesión con su cuenta.'
+                                )
+                              }
+                              className="text-[10px] font-bold text-zinc-400 hover:text-zinc-600 underline flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <Lock size={9} /> Cambiar foto
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
