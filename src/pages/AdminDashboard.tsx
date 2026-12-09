@@ -27,6 +27,7 @@ import {
   ChevronUp,
   Mail,
   Clock,
+  Menu,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getSongMasterUrl } from '../services/music';
@@ -62,6 +63,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('inicio');
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
 
   // Core data
   const [profiles, setProfiles] = useState<any[]>([]);
@@ -425,7 +427,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0c0d10] text-zinc-100 pb-24 md:pb-12">
+    <div className="min-h-screen bg-[#0c0d10] text-zinc-100 pt-20 pb-28 md:pb-12">
       {/* Toast flotante */}
       {toast && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[120] px-4 py-2.5 rounded-2xl bg-zinc-900 border border-amber-400/50 text-white text-xs font-bold shadow-2xl">
@@ -433,11 +435,76 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Barra Superior Compacta */}
-      <div className="sticky top-0 z-30 bg-[#0c0d10]/95 backdrop-blur-md border-b border-zinc-800 px-4 py-3">
+      {/* Menú Desplegable Exclusivo SuperAdmin (Móvil) */}
+      {adminMenuOpen && (
+        <div className="fixed inset-0 z-[110] md:hidden">
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setAdminMenuOpen(false)} />
+          <div className="absolute left-0 top-0 bottom-0 w-72 max-w-[82vw] bg-[#121318] border-r border-zinc-800 p-5 flex flex-col gap-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+              <div className="flex items-center gap-2">
+                <Shield size={18} className="text-naranja-400" />
+                <span className="font-black text-sm text-white">Menú SuperAdmin</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminMenuOpen(false)}
+                className="p-1.5 rounded-lg bg-zinc-900 text-zinc-400 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-1.5 flex-1">
+              {([
+                { id: 'inicio', label: 'Inicio & Radar KPIs', icon: Activity },
+                { id: 'liberar', label: 'Liberar / Cobros Locales', icon: Unlock },
+                { id: 'usuarios', label: `Usuarios (${profiles.length})`, icon: Users },
+                { id: 'loveflix', label: `Pedidos Loveflix (${memories.length})`, icon: Heart },
+                { id: 'sistema', label: 'Sistema, Kill-Switch y Logs', icon: Power },
+              ] as const).map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(t.id);
+                      setAdminMenuOpen(false);
+                    }}
+                    className={`w-full px-3.5 py-3 rounded-xl text-left text-xs font-bold flex items-center gap-3 transition cursor-pointer ${
+                      active
+                        ? 'bg-naranja-500 text-white shadow-lg'
+                        : 'bg-zinc-900/70 text-zinc-300 hover:bg-zinc-800'
+                    }`}
+                  >
+                    <Icon size={16} />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-3 border-t border-zinc-800 text-[10px] text-zinc-500 font-bold">
+              Estado Estudio: {genEnabled ? '🟢 Activo' : '🔴 Pausado'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Barra Superior Compacta SuperAdmin */}
+      <div className="bg-[#0c0d10] border-b border-zinc-800 px-4 py-3">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-naranja-500 to-rose-600 flex items-center justify-center shrink-0 shadow-lg">
+            <button
+              type="button"
+              onClick={() => setAdminMenuOpen(true)}
+              className="md:hidden p-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white hover:border-naranja-500 active:scale-95 transition shrink-0"
+              aria-label="Abrir menú SuperAdmin"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="hidden md:flex w-9 h-9 rounded-xl bg-gradient-to-br from-naranja-500 to-rose-600 items-center justify-center shrink-0 shadow-lg">
               <Shield size={18} className="text-white" />
             </div>
             <div className="min-w-0">
@@ -457,28 +524,28 @@ export default function AdminDashboard() {
             type="button"
             onClick={() => fetchAll(true)}
             disabled={refreshing}
-            className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
           >
             <RefreshCw size={14} className={refreshing ? 'animate-spin text-naranja-400' : 'text-zinc-300'} />
-            <span className="hidden sm:inline">Actualizar</span>
+            <span>Actualizar</span>
           </button>
         </div>
 
-        {/* Pestañas Desktop */}
-        <div className="hidden md:flex max-w-5xl mx-auto mt-3 gap-2">
+        {/* Pestañas siempre visibles (scroll horizontal en móvil + fila en desktop) */}
+        <div className="flex max-w-5xl mx-auto mt-3 gap-2 overflow-x-auto pb-1">
           {([
             { id: 'inicio', label: 'Inicio', icon: Activity },
-            { id: 'liberar', label: 'Liberar / Ventas Locales', icon: Unlock },
+            { id: 'liberar', label: 'Liberar / Local', icon: Unlock },
             { id: 'usuarios', label: `Usuarios (${profiles.length})`, icon: Users },
             { id: 'loveflix', label: `Loveflix (${memories.length})`, icon: Heart },
-            { id: 'sistema', label: 'Sistema y Seguridad', icon: Power },
+            { id: 'sistema', label: 'Sistema', icon: Power },
           ] as const).map((t) => {
             const Icon = t.icon;
             return (
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer ${
                   activeTab === t.id
                     ? 'bg-naranja-500 text-white shadow-lg shadow-naranja-500/20'
                     : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'

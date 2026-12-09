@@ -273,6 +273,14 @@ export default function Header() {
                   <UserIcon size={11} className="text-blush-400 shrink-0" />
                   <span className="truncate">{user.email?.split('@')[0]}</span>
                 </span>
+                {user.email === 'ritohp@gmail.com' && (
+                  <Link
+                    to="/admin"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-zinc-900 text-amber-300 border border-amber-400/40 text-[10.5px] font-black whitespace-nowrap shrink-0 shadow-sm"
+                  >
+                    <span>🛡️ Admin</span>
+                  </Link>
+                )}
                 <Link
                   to="/mis-canciones"
                   className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-blush-50 border border-blush-200 text-blush-700 hover:text-naranja-600 text-[10.5px] font-bold whitespace-nowrap shrink-0"
