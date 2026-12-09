@@ -106,6 +106,7 @@ export default function CreateSong() {
   useEffect(() => {
     biographyGeneratedRef.current = biographyGenerated;
   }, [biographyGenerated]);
+  const isSubmittingMusicRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState(() => {
@@ -656,28 +657,23 @@ INSTRUCCIONES:
   };
 
   const handleConfirmLyrics = async () => {
+    if (isSubmittingMusicRef.current) return;
     if (!user) {
       setShowLoginModal(true);
       return;
     }
 
-    if (tokens !== null && tokens <= 0) {
-      alert("❌ No tienes tokens suficientes.");
+    if (tokens !== null && tokens <= 0 && user.email !== 'ritohp@gmail.com') {
+      alert("❌ Ya utilizaste tu canción gratuita disponible.");
       return;
     }
 
+    isSubmittingMusicRef.current = true;
     setStep(3);
     setGenerationStatus('generating');
     window.scrollTo(0, 0);
 
     try {
-      const { error: tokenError } = await supabase
-        .from('mn_profiles')
-        .update({ tokens_balance: (tokens || 0) - 1 })
-        .eq('id', user?.id);
-      
-      if (tokenError) throw new Error("Error al procesar el token.");
-
       const cleanedStyle = await cleanStylePrompt(formData.moodAndStyle, formData.category);
       setFormData(prev => ({...prev, finalStylePrompt: cleanedStyle}));
 
@@ -692,7 +688,11 @@ INSTRUCCIONES:
         // Suno/Kie cachea basándose estrictamente en las letras (prompt) y estilo.
         // Añadimos un tag final único para forzar una NUEVA generación en sus servidores.
         const lyricsWithUniqueBypass = lyrics + `\n\n[Fade Out ${Math.floor(Date.now() / 1000)}]`;
-        taskId = await generateMusicTask(lyricsWithUniqueBypass, cleanedStyle, uniqueTitle);
+        const idempotencyKey = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+          ? crypto.randomUUID()
+          : `gen-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        // El servidor valida JWT, correo confirmado y reserva el crédito atómicamente (con reembolso automático si falla Kie.ai)
+        taskId = await generateMusicTask(lyricsWithUniqueBypass, cleanedStyle, uniqueTitle, idempotencyKey);
       }
 
       let newSong;
@@ -771,15 +771,20 @@ INSTRUCCIONES:
               clearInterval(pollInterval);
               try {
                 let finalUrl1 = song1.audioUrl;
+                let masterRef1: string | null = null;
                 let finalUrl2 = null;
+                let masterRef2: string | null = null;
 
-                // Guardar permanentemente en Supabase Storage (bucket 'demos') para que nunca expire
+                // Guardar master privado + muestra física de 90s en Supabase Storage
                 try {
                   const { data: treatment1 } = await supabase.functions.invoke('process-audio', {
                     body: { originalUrl: song1.audioUrl, songId: newSong.id, version: 1 }
                   });
-                  if (treatment1?.permanentAudioUrl) {
-                    finalUrl1 = treatment1.permanentAudioUrl;
+                  if (treatment1?.demoUrl || treatment1?.permanentAudioUrl) {
+                    finalUrl1 = treatment1.demoUrl || treatment1.permanentAudioUrl;
+                  }
+                  if (treatment1?.masterRef) {
+                    masterRef1 = treatment1.masterRef;
                   }
                 } catch (tErr) {
                   console.warn("Could not save audio 1 to Supabase Storage:", tErr);
@@ -790,10 +795,13 @@ INSTRUCCIONES:
                     const { data: treatment2 } = await supabase.functions.invoke('process-audio', {
                       body: { originalUrl: song2.audioUrl, songId: newSong.id, version: 2 }
                     });
-                    if (treatment2?.permanentAudioUrl) {
-                      finalUrl2 = treatment2.permanentAudioUrl;
+                    if (treatment2?.demoUrl || treatment2?.permanentAudioUrl) {
+                      finalUrl2 = treatment2.demoUrl || treatment2.permanentAudioUrl;
                     } else {
                       finalUrl2 = song2.audioUrl;
+                    }
+                    if (treatment2?.masterRef) {
+                      masterRef2 = treatment2.masterRef;
                     }
                   } catch (tErr) {
                     console.warn("Could not save audio 2 to Supabase Storage:", tErr);
@@ -818,14 +826,14 @@ INSTRUCCIONES:
                   ...formData,
                   finalStylePrompt: formData.finalStylePrompt || cleanedStyle,
                   version2: (song2 && (finalUrl2 || song2.audioUrl)) ? { 
-                    audio_url: finalUrl2 || song2.audioUrl, 
+                    audio_url: masterRef2 || finalUrl2 || song2.audioUrl, 
                     demo_url: finalUrl2 || song2.audioUrl,
                     song_id: song2.id 
                   } : null
                 };
 
                 await supabase.from('mn_songs').update({ 
-                  audio_url: finalUrl1,
+                  audio_url: masterRef1 || finalUrl1,
                   demo_url: finalUrl1,
                   suno_id: song1.id,
                   form_data: updatedFormData,
@@ -888,6 +896,8 @@ INSTRUCCIONES:
       console.error("Critical Generation Error:", error);
       alert(`Error crítico al generar: ${error?.message || "Desconocido"}. Revisa tu conexión.`);
       setGenerationStatus('error');
+    } finally {
+      isSubmittingMusicRef.current = false;
     }
   };
 

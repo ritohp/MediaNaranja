@@ -6,7 +6,7 @@ import {
   Share2, Lock, FileText, CheckCircle2, Home, Briefcase, 
   Hammer, Users, Star, Mountain, Feather, TreeDeciduous, User, Copy, MessageCircle, Sparkles
 } from 'lucide-react';
-import { checkMusicStatus } from '../services/music';
+import { checkMusicStatus, getSongMasterUrl } from '../services/music';
 import { QRCodeSVG } from 'qrcode.react';
 import { toJpeg } from 'html-to-image';
 import html2canvas from 'html2canvas';
@@ -38,6 +38,7 @@ export default function SongPlayer() {
   const [isAudioLoading, setIsAudioLoading] = useState(true);
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [existingMemory, setExistingMemory] = useState<any>(null);
+  const [resolvedMasterUrl, setResolvedMasterUrl] = useState<string | null>(null);
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const pdfRef = useRef<HTMLDivElement | null>(null);
@@ -83,14 +84,39 @@ export default function SongPlayer() {
 
   const isSongForCouple = isLoveSong(song);
   
-  const activeVersionToPlay = (isOwner || isAdmin) ? activePreviewVersion : (song?.form_data?.selected_version || 1);
-  const rawAudioUrl = song ? (
+  const activeVersionToPlay: 1 | 2 = ((isOwner || isAdmin) ? activePreviewVersion : (song?.form_data?.selected_version || 1)) === 2 ? 2 : 1;
+  const masterCandidate = song ? (
     activeVersionToPlay === 2
-      ? (isPaid ? (song.form_data?.version2?.audio_url || song.form_data?.version2?.demo_url) : (song.form_data?.version2?.demo_url || song.form_data?.version2?.audio_url))
-      : (isPaid ? (song.audio_url || song.demo_url) : (song.demo_url || song.audio_url))
+      ? (song.form_data?.version2?.audio_url || '')
+      : (song.audio_url || '')
+  ) : '';
+  const previewCandidate = song ? (
+    activeVersionToPlay === 2
+      ? (song.form_data?.version2?.demo_url || song.demo_url || '')
+      : (song.demo_url || '')
   ) : '';
 
-  const currentAudioUrl = (rawAudioUrl && !rawAudioUrl.includes('tempfile.aiquickdraw.com') && !rawAudioUrl.includes('cloudinary.com/demo'))
+  useEffect(() => {
+    let cancelled = false;
+    const resolveMaster = async () => {
+      if (isPaid && song?.id && typeof masterCandidate === 'string' && masterCandidate.startsWith('master:')) {
+        const signed = await getSongMasterUrl(song.id, activeVersionToPlay);
+        if (!cancelled) setResolvedMasterUrl(signed);
+      } else {
+        if (!cancelled) setResolvedMasterUrl(null);
+      }
+    };
+    resolveMaster();
+    return () => { cancelled = true; };
+  }, [isPaid, song?.id, masterCandidate, activeVersionToPlay]);
+
+  const rawAudioUrl = song ? (
+    isPaid
+      ? (resolvedMasterUrl || (!masterCandidate.startsWith('master:') && masterCandidate) || previewCandidate)
+      : previewCandidate
+  ) : '';
+
+  const currentAudioUrl = (rawAudioUrl && !rawAudioUrl.startsWith('master:') && !rawAudioUrl.includes('tempfile.aiquickdraw.com') && !rawAudioUrl.includes('cloudinary.com/demo'))
     ? rawAudioUrl
     : '/audio/love_song_sample.mp3';
 
@@ -107,13 +133,21 @@ export default function SongPlayer() {
 
   async function loadSong() {
     try {
-      const { data, error } = await supabase
+      let data: any = null;
+      const { data: directData } = await supabase
         .from('mn_songs')
         .select('*')
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
-      if (error) throw error;
+      if (directData) {
+        data = directData;
+      } else if (id) {
+        const { data: rpcRows } = await supabase.rpc('get_public_song', { p_song_id: id });
+        data = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      }
+
+      if (!data) throw new Error('Canción no encontrada');
       setSong(data);
       setEditData({
         photoUrl: data.form_data?.custom_photo_url || "/papa-sorpresa.png",

@@ -1,13 +1,18 @@
 import { supabase } from '../lib/supabase';
 
-export async function generateMusicTask(lyrics: string, style: string, title: string = "Mi Canción Personalizada") {
+export async function generateMusicTask(
+  lyrics: string,
+  style: string,
+  title: string = "Mi Canción Personalizada",
+  idempotencyKey?: string
+) {
   try {
     const { data, error } = await supabase.functions.invoke('generate-music?action=generate', {
-      body: { lyrics, style, title }
+      body: { lyrics, style, title, idempotencyKey }
     });
 
     if (error) throw error;
-    if (data.error) throw new Error(data.error);
+    if (data?.error) throw new Error(data.error);
 
     const taskId = data.data?.taskId || data.taskId; 
     
@@ -20,6 +25,23 @@ export async function generateMusicTask(lyrics: string, style: string, title: st
   } catch (error: any) {
     console.error("Music Service Error (Task):", error);
     throw error;
+  }
+}
+
+export async function getSongMasterUrl(
+  songId: string,
+  version: 1 | 2 = 1,
+  memoryId?: string
+): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('get-song-master', {
+      body: { songId, version, memoryId }
+    });
+    if (error || !data?.url) return null;
+    return data.url as string;
+  } catch (err) {
+    console.error("Error fetching master signed URL:", err);
+    return null;
   }
 }
 

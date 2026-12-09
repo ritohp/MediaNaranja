@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { Music, Calendar, Clock, Play, Download, ExternalLink, Heart, ChevronRight, Music2, Lock, RefreshCw, Scroll, Eye } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
+import { getSongMasterUrl } from '../services/music';
 
 
 interface Song {
@@ -27,6 +28,46 @@ export default function MySongs() {
   const [selectedVersions, setSelectedVersions] = useState<{[key: string]: number}>({});
   const [unlockingSongId, setUnlockingSongId] = useState<string | null>(null);
   const [unlockingStatus, setUnlockingStatus] = useState<'checking' | 'success' | 'failed'>('checking');
+  const [signedUrls, setSignedUrls] = useState<{ [key: string]: string }>({});
+
+  const resolveMasterDownload = async (song: Song, version: 1 | 2) => {
+    const raw = version === 2
+      ? (song.form_data?.version2?.audio_url || '')
+      : (song.audio_url || '');
+    if (typeof raw === 'string' && raw.startsWith('master:')) {
+      const cacheKey = `${song.id}_v${version}`;
+      const url = signedUrls[cacheKey] || await getSongMasterUrl(song.id, version);
+      if (url) {
+        setSignedUrls(prev => ({ ...prev, [cacheKey]: url }));
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        alert('No se pudo obtener el enlace seguro de descarga. Intenta de nuevo.');
+      }
+      return;
+    }
+    if (raw) {
+      window.open(raw, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  useEffect(() => {
+    const loadSignedMasters = async () => {
+      const isAdminUser = user?.email === 'ritohp@gmail.com';
+      for (const s of songs) {
+        if (!s.is_paid && !isAdminUser) continue;
+        const v: 1 | 2 = selectedVersions[s.id] === 2 ? 2 : 1;
+        const raw = v === 2 ? s.form_data?.version2?.audio_url : s.audio_url;
+        const cacheKey = `${s.id}_v${v}`;
+        if (typeof raw === 'string' && raw.startsWith('master:') && !signedUrls[cacheKey]) {
+          const signed = await getSongMasterUrl(s.id, v);
+          if (signed) {
+            setSignedUrls(prev => ({ ...prev, [cacheKey]: signed }));
+          }
+        }
+      }
+    };
+    if (songs.length > 0) loadSignedMasters();
+  }, [songs, selectedVersions, user]);
 
   const isLoveSong = (song: any): boolean => {
     if (!song) return false;
@@ -622,13 +663,24 @@ export default function MySongs() {
                         
                         <div className="relative z-10">
                           <audio 
-                            key={(!selectedVersions[song.id] || selectedVersions[song.id] === 1) ? (song.audio_url || song.demo_url) : (song.form_data?.version2?.audio_url || song.form_data?.version2?.demo_url)}
+                            key={(() => {
+                              const v: 1 | 2 = selectedVersions[song.id] === 2 ? 2 : 1;
+                              const isUnlocked = song.is_paid || user?.email === 'ritohp@gmail.com';
+                              const cacheKey = `${song.id}_v${v}`;
+                              if (isUnlocked && signedUrls[cacheKey]) return signedUrls[cacheKey];
+                              return v === 1 ? (song.demo_url || song.audio_url || song.id) : (song.form_data?.version2?.demo_url || song.form_data?.version2?.audio_url || song.id);
+                            })()}
                             src={
                               (() => {
-                                const raw = (!selectedVersions[song.id] || selectedVersions[song.id] === 1) 
-                                  ? (song.audio_url || song.demo_url || '') 
-                                  : (song.form_data?.version2?.audio_url || song.form_data?.version2?.demo_url || '');
-                                if (!raw || raw.includes('tempfile.aiquickdraw.com') || raw.includes('cloudinary.com/demo')) {
+                                const v: 1 | 2 = selectedVersions[song.id] === 2 ? 2 : 1;
+                                const isUnlocked = song.is_paid || user?.email === 'ritohp@gmail.com';
+                                const cacheKey = `${song.id}_v${v}`;
+                                const masterRaw = v === 1 ? (song.audio_url || '') : (song.form_data?.version2?.audio_url || '');
+                                const previewRaw = v === 1 ? (song.demo_url || '') : (song.form_data?.version2?.demo_url || '');
+                                const raw = isUnlocked
+                                  ? (signedUrls[cacheKey] || (!masterRaw.startsWith('master:') && masterRaw) || previewRaw)
+                                  : previewRaw;
+                                if (!raw || raw.startsWith('master:') || raw.includes('tempfile.aiquickdraw.com') || raw.includes('cloudinary.com/demo')) {
                                   return '/audio/love_song_sample.mp3';
                                 }
                                 return raw;
@@ -684,13 +736,13 @@ export default function MySongs() {
                             )}
                             
                             {song.is_paid && (
-                              <a 
-                                href={(!selectedVersions[song.id] || selectedVersions[song.id] === 1) ? (song.audio_url || '') : (song.form_data?.version2?.audio_url || '')} 
-                                target="_blank" rel="noreferrer" download 
+                              <button
+                                type="button"
+                                onClick={() => resolveMasterDownload(song, selectedVersions[song.id] === 2 ? 2 : 1)}
                                 className="text-[10px] flex items-center gap-1 font-bold text-naranja-600 uppercase tracking-widest bg-white px-3 py-1 rounded-full border border-naranja-100 hover:bg-naranja-50 transition shadow-sm"
                               >
                                 <Download size={12} /> Descargar
-                              </a>
+                              </button>
                             )}
                           </div>
                         </div>
@@ -738,13 +790,13 @@ export default function MySongs() {
                   <>
                     {/* Botón Descarga MP3 */}
                     {(song.audio_url || song.form_data?.version2?.audio_url) && (
-                      <a 
-                        href={(!selectedVersions[song.id] || selectedVersions[song.id] === 1) ? (song.audio_url || '') : (song.form_data?.version2?.audio_url || '')} 
-                        target="_blank" rel="noreferrer" download 
+                      <button
+                        type="button"
+                        onClick={() => resolveMasterDownload(song, selectedVersions[song.id] === 2 ? 2 : 1)}
                         className="w-full py-3 bg-[#1C2A39] text-white rounded-xl font-bold text-xs hover:bg-[#2A3F54] transition-all uppercase tracking-widest flex items-center justify-center gap-2 shadow-sm"
                       >
                         <Download size={14} /> Descargar Canción (MP3)
-                      </a>
+                      </button>
                     )}
 
                     {/* Botón Loveflix / Netflix de amor - SOLO PARA PAREJAS */}

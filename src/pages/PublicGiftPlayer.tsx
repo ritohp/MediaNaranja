@@ -9,6 +9,7 @@ import {
 import jsPDF from 'jspdf';
 import { supabase } from '../lib/supabase';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
+import { getSongMasterUrl } from '../services/music';
 import { createDefaultVouchers } from '../config/loveflixThemes';
 import type { LoveflixTheme, LoveflixVoucher } from '../config/loveflixThemes';
 import SnowCanvas from '../components/SnowCanvas';
@@ -132,12 +133,20 @@ export default function PublicGiftPlayer() {
       }
 
       if (memData?.song_id) {
-        const { data: songData } = await supabase
-          .from('mn_songs')
-          .select('*')
-          .eq('id', memData.song_id)
-          .single();
-        if (songData) setSong(songData);
+        const { data: songRows } = await supabase
+          .rpc('get_public_memory_song', { p_memory_id: memoryId });
+        const rpcSong = Array.isArray(songRows) ? songRows[0] : songRows;
+        if (rpcSong) {
+          setSong({
+            ...rpcSong,
+            form_data: {
+              selected_version: rpcSong.selected_version || 1,
+              version2: (rpcSong.version2_audio_url || rpcSong.version2_demo_url)
+                ? { audio_url: rpcSong.version2_audio_url, demo_url: rpcSong.version2_demo_url }
+                : null,
+            },
+          });
+        }
       }
     } catch (err) {
       console.error("Error loading gift player:", err);
@@ -173,17 +182,44 @@ export default function PublicGiftPlayer() {
   const voiceAudioUrl = memory?.voice_note_url || '';
 
   useEffect(() => {
-    const selectedVersion = song?.form_data?.selected_version || 1;
-    const candidate = selectedVersion === 2
-      ? (song?.form_data?.version2?.audio_url || song?.form_data?.version2?.demo_url || song?.audio_url || song?.demo_url || '')
-      : (song?.audio_url || song?.demo_url || song?.form_data?.version2?.audio_url || song?.form_data?.version2?.demo_url || '');
+    let cancelled = false;
+    const resolveAudio = async () => {
+      if (!song) return;
+      const selectedVersion: 1 | 2 = song?.form_data?.selected_version === 2 ? 2 : 1;
+      const canPlayFull = isPaid || song?.is_paid === true;
 
-    if (candidate && !candidate.includes('tempfile.aiquickdraw.com') && !candidate.includes('cloudinary.com/demo')) {
-      setSongAudioUrl(candidate);
-    } else {
-      setSongAudioUrl('/audio/love_song_sample.mp3');
-    }
-  }, [song]);
+      const masterCandidate = selectedVersion === 2
+        ? (song?.form_data?.version2?.audio_url || song?.audio_url || '')
+        : (song?.audio_url || song?.form_data?.version2?.audio_url || '');
+
+      const previewCandidate = selectedVersion === 2
+        ? (song?.form_data?.version2?.demo_url || song?.demo_url || '')
+        : (song?.demo_url || song?.form_data?.version2?.demo_url || '');
+
+      // If paid and master is stored in private bucket, fetch short-lived signed URL
+      if (canPlayFull && typeof masterCandidate === 'string' && masterCandidate.startsWith('master:')) {
+        const signed = await getSongMasterUrl(song.id, selectedVersion, memory?.id);
+        if (!cancelled && signed) {
+          setSongAudioUrl(signed);
+          return;
+        }
+      }
+
+      const candidate = canPlayFull
+        ? ((!masterCandidate?.startsWith('master:') && masterCandidate) || previewCandidate)
+        : previewCandidate;
+
+      if (!cancelled) {
+        if (candidate && !candidate.startsWith('master:') && !candidate.includes('tempfile.aiquickdraw.com') && !candidate.includes('cloudinary.com/demo')) {
+          setSongAudioUrl(candidate);
+        } else {
+          setSongAudioUrl('/audio/love_song_sample.mp3');
+        }
+      }
+    };
+    resolveAudio();
+    return () => { cancelled = true; };
+  }, [song, isPaid, memory?.id]);
 
   // Manejo de scroll en carrusel móvil
   const handleCarouselScroll = () => {
