@@ -262,19 +262,50 @@ export default function Header() {
             </div>
           </div>
 
-          {/* Botón Menú Móvil */}
-          <div className="flex md:hidden items-center gap-4">
-            {user && tokens !== null && tokens > 0 && (
-              <div className="flex items-center gap-1 bg-naranja-50 px-2.5 py-1 rounded-full border border-naranja-200 text-naranja-600 shadow-sm">
-                <span className="text-[10px] font-black whitespace-nowrap">✨ {tokens === 1 ? '1 Gratis' : `${tokens} Gratis`}</span>
-              </div>
+          {/* Acciones Directas en Móvil (sin hamburguesa ni doble X) */}
+          <div className="flex md:hidden items-center gap-2">
+            {user ? (
+              <>
+                {tokens !== null && tokens > 0 && (
+                  <span className="hidden xs:inline-flex items-center bg-naranja-50 px-2 py-1 rounded-full border border-naranja-200 text-naranja-600 text-[10px] font-black whitespace-nowrap">
+                    ✨ {tokens === 1 ? '1 Gratis' : `${tokens} Gratis`}
+                  </span>
+                )}
+                <Link
+                  to="/mis-canciones"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blush-50 border border-blush-200 text-blush-700 hover:text-naranja-600 text-[11px] font-bold whitespace-nowrap"
+                >
+                  <Heart size={13} className="text-naranja-500" />
+                  <span>Mis Canciones</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="p-2 rounded-full text-blush-500 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  title="Cerrar sesión"
+                  aria-label="Cerrar sesión"
+                >
+                  <LogOut size={17} />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsLoginModalOpen(true)}
+                  className="px-3 py-1.5 rounded-full bg-blush-50 border border-blush-200 text-blush-700 text-[11px] font-bold whitespace-nowrap"
+                >
+                  Entrar
+                </button>
+                <a
+                  href="/crear-cancion"
+                  onClick={() => localStorage.removeItem('mn_draft_song')}
+                  className="px-3.5 py-1.5 rounded-full bg-naranja-500 text-white text-[11px] font-black shadow-sm whitespace-nowrap"
+                >
+                  Crear Gratis
+                </a>
+              </>
             )}
-            <button 
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="p-2 text-blush-600 hover:text-naranja-500 transition-colors"
-            >
-              {isMenuOpen ? <X size={28} /> : <Menu size={28} />}
-            </button>
           </div>
         </div>
       </nav>

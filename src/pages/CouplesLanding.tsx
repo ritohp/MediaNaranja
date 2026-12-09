@@ -101,8 +101,18 @@ export default function CouplesLanding() {
         playsInline
         onTimeUpdate={() => {
           const a = demoAudioRef.current;
-          if (a && a.duration) {
-            setDemoProgress((a.currentTime / a.duration) * 100);
+          if (!a) return;
+          const maxDemoSeconds = 90;
+          if (a.currentTime >= maxDemoSeconds) {
+            a.pause();
+            a.currentTime = 0;
+            setIsPlayingDemo(false);
+            setDemoProgress(0);
+            return;
+          }
+          const effectiveDuration = a.duration ? Math.min(a.duration, maxDemoSeconds) : maxDemoSeconds;
+          if (effectiveDuration > 0) {
+            setDemoProgress(Math.min((a.currentTime / effectiveDuration) * 100, 100));
           }
         }}
         onEnded={() => {

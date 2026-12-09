@@ -770,6 +770,19 @@ INSTRUCCIONES:
             if (isSong1Ready && (isSong2Ready || attempts > 20)) {
               clearInterval(pollInterval);
               try {
+                // Si el servidor (generate-music v18+) ya ingirió el master privado + preview de 90s,
+                // NO volver a llamar process-audio ni sobrescribir audio_url en DB
+                if (response?.processedByServer) {
+                  setAudioUrl(song1.audioUrl);
+                  setAudioUrl2(song2?.audioUrl || null);
+                  setGenerationStatus('completed');
+                  if (formData.category !== 'papa' || biographyGeneratedRef.current) {
+                    navigate(`/cancion/${newSong.id}`);
+                  }
+                  fetchProfile(user!.id);
+                  return;
+                }
+
                 let finalUrl1 = song1.audioUrl;
                 let masterRef1: string | null = null;
                 let finalUrl2 = null;
