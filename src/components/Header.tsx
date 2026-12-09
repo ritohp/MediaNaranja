@@ -263,29 +263,31 @@ export default function Header() {
           </div>
 
           {/* Acciones Directas en Móvil (sin hamburguesa ni doble X) */}
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex md:hidden items-center gap-1.5 min-w-0">
             {user ? (
               <>
-                {tokens !== null && tokens > 0 && (
-                  <span className="hidden xs:inline-flex items-center bg-naranja-50 px-2 py-1 rounded-full border border-naranja-200 text-naranja-600 text-[10px] font-black whitespace-nowrap">
-                    ✨ {tokens === 1 ? '1 Gratis' : `${tokens} Gratis`}
-                  </span>
-                )}
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-blush-200 text-ink-600 text-[10px] font-bold max-w-[82px] truncate"
+                  title={user.email}
+                >
+                  <UserIcon size={11} className="text-blush-400 shrink-0" />
+                  <span className="truncate">{user.email?.split('@')[0]}</span>
+                </span>
                 <Link
                   to="/mis-canciones"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blush-50 border border-blush-200 text-blush-700 hover:text-naranja-600 text-[11px] font-bold whitespace-nowrap"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-blush-50 border border-blush-200 text-blush-700 hover:text-naranja-600 text-[10.5px] font-bold whitespace-nowrap shrink-0"
                 >
-                  <Heart size={13} className="text-naranja-500" />
-                  <span>Mis Canciones</span>
+                  <Heart size={12} className="text-naranja-500" />
+                  <span>Canciones</span>
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="p-2 rounded-full text-blush-500 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  className="p-1.5 rounded-full text-blush-500 hover:text-red-500 hover:bg-red-50 transition-colors shrink-0"
                   title="Cerrar sesión"
                   aria-label="Cerrar sesión"
                 >
-                  <LogOut size={17} />
+                  <LogOut size={16} />
                 </button>
               </>
             ) : (
