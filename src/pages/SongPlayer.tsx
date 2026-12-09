@@ -39,6 +39,10 @@ export default function SongPlayer() {
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [existingMemory, setExistingMemory] = useState<any>(null);
   const [resolvedMasterUrl, setResolvedMasterUrl] = useState<string | null>(null);
+  const [canClaimSecondChance, setCanClaimSecondChance] = useState(false);
+  const [showSecondChanceModal, setShowSecondChanceModal] = useState(false);
+  const [claimingBonus, setClaimingBonus] = useState(false);
+  const [bonusReason, setBonusReason] = useState('Probar otro ritmo o género musical');
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const pdfRef = useRef<HTMLDivElement | null>(null);
@@ -121,9 +125,46 @@ export default function SongPlayer() {
     : '/audio/love_song_sample.mp3';
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => setUser(user));
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      setUser(user);
+      if (user) {
+        const { data: prof } = await supabase
+          .from('mn_profiles')
+          .select('tokens_balance, bonus_credit_claimed')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (prof && (prof.tokens_balance ?? 0) <= 0 && !prof.bonus_credit_claimed) {
+          setCanClaimSecondChance(true);
+        }
+      }
+    });
     loadSong();
   }, [id]);
+
+  const handleClaimSecondChance = async () => {
+    if (claimingBonus) return;
+    setClaimingBonus(true);
+    try {
+      const { data, error } = await supabase.rpc('claim_second_chance_credit', {
+        p_reason: bonusReason
+      });
+      if (error) throw error;
+      if (data?.granted) {
+        setCanClaimSecondChance(false);
+        setShowSecondChanceModal(false);
+        setShowDemoModal(false);
+        navigate('/crear-cancion');
+      } else {
+        alert('Tu regalo de segunda oportunidad ya fue utilizado o aún tienes una canción disponible.');
+        setShowSecondChanceModal(false);
+      }
+    } catch (err) {
+      console.error('Error claiming bonus credit:', err);
+      alert('No se pudo activar tu intento extra. Intenta de nuevo.');
+    } finally {
+      setClaimingBonus(false);
+    }
+  };
 
   useEffect(() => {
     if (song?.form_data?.selected_version) {
@@ -1033,15 +1074,84 @@ export default function SongPlayer() {
               </div>
             )}
 
-            <div>
-              <button 
-                onClick={() => setShowDemoModal(false)}
-                className="text-stone-500 hover:text-stone-800 text-xs font-bold uppercase tracking-wider underline cursor-pointer"
-              >
-                Cerrar y seguir escuchando
-              </button>
+            <div className="space-y-3 pt-1">
+              {isOwner && !isPaid && canClaimSecondChance && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDemoModal(false);
+                    setShowSecondChanceModal(true);
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition-all cursor-pointer"
+                >
+                  🎁 ¿No te enamoró al 100%? Te regalamos 1 nueva canción GRATIS
+                </button>
+              )}
+              <div>
+                <button 
+                  onClick={() => setShowDemoModal(false)}
+                  className="text-stone-500 hover:text-stone-800 text-xs font-bold uppercase tracking-wider underline cursor-pointer"
+                >
+                  Cerrar y seguir escuchando
+                </button>
+              </div>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Regalo de Segunda Oportunidad (+1 crédito sorpresa) */}
+      {showSecondChanceModal && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 animate-in fade-in zoom-in duration-300">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setShowSecondChanceModal(false)}></div>
+          <div className="bg-white rounded-[2rem] p-7 md:p-9 max-w-md w-full shadow-2xl relative z-10 border border-amber-200 text-center space-y-5">
+            <div className="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl shadow-inner">
+              🎁
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-xl md:text-2xl font-serif font-bold text-stone-900">
+                ¡Queremos que te erice la piel!
+              </h3>
+              <p className="text-stone-600 text-xs md:text-sm leading-relaxed">
+                Cuéntanos en 1 clic qué mejorarías y te regalamos <strong>1 nueva canción personalizada completamente gratis</strong> ahora mismo:
+              </p>
+            </div>
+            <div className="space-y-2 text-left">
+              {[
+                'Probar otro ritmo o género musical',
+                'Ajustar detalles o nombres en la letra',
+                'Buscar una melodía más emotiva o romántica'
+              ].map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setBonusReason(opt)}
+                  className={`w-full text-left px-4 py-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    bonusReason === opt
+                      ? 'bg-amber-50 border-amber-500 text-amber-950 shadow-sm'
+                      : 'bg-stone-50 border-stone-200 text-stone-700 hover:border-stone-300'
+                  }`}
+                >
+                  {bonusReason === opt ? '● ' : '○ '}{opt}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleClaimSecondChance}
+              disabled={claimingBonus}
+              className="w-full py-3.5 bg-gradient-to-r from-naranja-500 to-amber-500 hover:from-naranja-600 hover:to-amber-600 text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-lg transition-all disabled:opacity-50 cursor-pointer"
+            >
+              {claimingBonus ? 'Activando tu regalo...' : '✨ Activar mi canción extra gratis'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSecondChanceModal(false)}
+              className="text-stone-400 hover:text-stone-600 text-xs font-bold uppercase tracking-wider cursor-pointer"
+            >
+              Volver a mi canción actual
+            </button>
           </div>
         </div>
       )}

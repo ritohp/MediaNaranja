@@ -73,7 +73,17 @@ export default function VoiceRecorder({ onAudioSaved, initialAudioUrl, userId }:
       setRecordingTime(0);
 
       timerRef.current = setInterval(() => {
-        setRecordingTime(prev => prev + 1);
+        setRecordingTime(prev => {
+          if (prev + 1 >= 120) {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+              mediaRecorderRef.current.stop();
+              setIsRecording(false);
+            }
+            if (timerRef.current) clearInterval(timerRef.current);
+            return 120;
+          }
+          return prev + 1;
+        });
       }, 1000);
 
     } catch (err: any) {
@@ -112,6 +122,11 @@ export default function VoiceRecorder({ onAudioSaved, initialAudioUrl, userId }:
 
     if (!file.type.startsWith('audio/')) {
       alert("Por favor selecciona un archivo de audio válido (MP3, M4A, WAV, etc.)");
+      return;
+    }
+
+    if (file.size > 6 * 1024 * 1024) {
+      alert("El audio es demasiado pesado (máximo 6 MB / ~2 minutos).");
       return;
     }
 
