@@ -28,11 +28,14 @@ import {
   Mail,
   Clock,
   Menu,
+  Flame,
+  Smartphone,
+  Globe,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getSongMasterUrl } from '../services/music';
 
-type TabKey = 'inicio' | 'liberar' | 'usuarios' | 'loveflix' | 'sistema';
+type TabKey = 'inicio' | 'trafico' | 'liberar' | 'usuarios' | 'loveflix' | 'sistema';
 
 interface UnlockTarget {
   songId: string | null;
@@ -70,6 +73,7 @@ export default function AdminDashboard() {
   const [songs, setSongs] = useState<any[]>([]);
   const [memories, setMemories] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
+  const [analyticsRows, setAnalyticsRows] = useState<any[]>([]);
   const [analyticsCount, setAnalyticsCount] = useState({ uniqueVisitors: 0, pageViews: 0 });
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
 
@@ -124,7 +128,7 @@ export default function AdminDashboard() {
         supabase.from('mn_songs').select('*').order('created_at', { ascending: false }).limit(300),
         supabase.from('memories').select('*').order('created_at', { ascending: false }).limit(200),
         supabase.from('mn_payments').select('*').order('created_at', { ascending: false }).limit(300),
-        supabase.from('mn_analytics').select('visitor_id, event_type').order('created_at', { ascending: false }).limit(1500),
+        supabase.from('mn_analytics').select('id, visitor_id, session_id, path, device_type, os, browser, referrer, event_type, event_details, created_at').order('created_at', { ascending: false }).limit(1500),
         supabase.from('mn_app_settings').select('*').eq('key', 'music_generation_enabled').maybeSingle(),
         supabase.from('mn_admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(30),
       ]);
@@ -136,6 +140,7 @@ export default function AdminDashboard() {
       setAuditLogs(logsData || []);
 
       if (analyticsData) {
+        setAnalyticsRows(analyticsData);
         const uniqueVisitors = new Set(analyticsData.map((a: any) => a.visitor_id)).size;
         const pageViews = analyticsData.filter((a: any) => a.event_type === 'pageview').length;
         setAnalyticsCount({ uniqueVisitors, pageViews });
@@ -221,6 +226,117 @@ export default function AdminDashboard() {
       estKieCostTodayMxn,
     };
   }, [payments, songs, profiles, memories]);
+
+  // Traffic, Drop-off Funnel & Click Heatmap Analytics
+  const trafficInsights = useMemo(() => {
+    const pageviews = analyticsRows.filter((r) => r.event_type === 'pageview');
+    const clicks = analyticsRows.filter((r) => r.event_type === 'click');
+    const uniqueVisitors = new Set(analyticsRows.map((r) => r.visitor_id)).size;
+    const mobileCount = pageviews.filter((r) => r.device_type === 'Mobile').length;
+    const mobilePct = pageviews.length > 0 ? Math.round((mobileCount / pageviews.length) * 100) : 0;
+
+    // 1. Funnel drop-off by route (unique visitors per stage)
+    const stages = [
+      { key: 'landing', label: '1. Landing (/ o /parejas)', match: (p: string) => p === '/' || p.startsWith('/parejas') || p.startsWith('/regalo-papa') },
+      { key: 'crear', label: '2. Personalizador (/crear-cancion)', match: (p: string) => p.startsWith('/crear-cancion') },
+      { key: 'cancion', label: '3. Escuchó Muestra (/cancion)', match: (p: string) => p.startsWith('/cancion/') },
+      { key: 'loveflix_edit', label: '4. Armó Loveflix (/personalizar)', match: (p: string) => p.startsWith('/personalizar-cuadro') },
+      { key: 'loveflix_view', label: '5. Vio Loveflix (/escuchar)', match: (p: string) => p.startsWith('/escuchar/') || p.startsWith('/loveflix/') },
+      { key: 'mis_canciones', label: '6. Mis Canciones (/mis-canciones)', match: (p: string) => p.startsWith('/mis-canciones') },
+    ];
+
+    const funnelStages = stages.map((st) => {
+      const visitors = new Set(
+        pageviews
+          .filter((r) => st.match((r.path || '').split('?')[0]))
+          .map((r) => r.visitor_id)
+      ).size;
+      return { ...st, visitors };
+    });
+
+    const topFunnelMax = Math.max(...funnelStages.map((s) => s.visitors), 1);
+
+    // 2. Click Heatmap (most clicked buttons/links)
+    const clickMap = new Map<string, number>();
+    clicks.forEach((c) => {
+      const label = (c.event_details?.text || 'Botón').trim().slice(0, 42);
+      clickMap.set(label, (clickMap.get(label) || 0) + 1);
+    });
+    const clickHeatmap = Array.from(clickMap.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 12);
+    const maxClicks = Math.max(...clickHeatmap.map((c) => c.count), 1);
+
+    // 3. Traffic Sources (UTM + Referrer)
+    const sourceMap = new Map<string, Set<string>>();
+    pageviews.forEach((r) => {
+      const path = (r.path || '').toLowerCase();
+      const ref = (r.referrer || '').toLowerCase();
+      let src = 'Directo';
+      if (path.includes('fbclid') || path.includes('utm_source=fb') || path.includes('facebook') || ref.includes('facebook') || ref.includes('fb.com')) src = 'Facebook / Meta';
+      else if (path.includes('instagram') || ref.includes('instagram') || ref.includes('l.instagram')) src = 'Instagram';
+      else if (path.includes('ttclid') || path.includes('tiktok') || ref.includes('tiktok')) src = 'TikTok';
+      else if (ref.includes('google')) src = 'Google';
+      else if (ref.includes('whatsapp') || ref.includes('wa.me')) src = 'WhatsApp';
+      else if (ref && ref !== 'direct' && !ref.includes('medianaranja.mx')) src = 'Otro enlace';
+
+      if (!sourceMap.has(src)) sourceMap.set(src, new Set());
+      sourceMap.get(src)!.add(r.visitor_id);
+    });
+    const sources = Array.from(sourceMap.entries())
+      .map(([name, set]) => ({ name, visitors: set.size }))
+      .sort((a, b) => b.visitors - a.visitors);
+
+    // 4. OS breakdown
+    const osMap = new Map<string, Set<string>>();
+    pageviews.forEach((r) => {
+      const os = r.os || 'Otro';
+      if (!osMap.has(os)) osMap.set(os, new Set());
+      osMap.get(os)!.add(r.visitor_id);
+    });
+    const osBreakdown = Array.from(osMap.entries())
+      .map(([name, set]) => ({ name, visitors: set.size }))
+      .sort((a, b) => b.visitors - a.visitors);
+
+    // 5. Recent Sessions Journey (grouped by session_id)
+    const sessionMap = new Map<string, any>();
+    analyticsRows.forEach((r) => {
+      const sid = r.session_id || r.visitor_id;
+      if (!sessionMap.has(sid)) {
+        sessionMap.set(sid, {
+          id: sid,
+          email: r.event_details?.email || null,
+          device: `${r.device_type || ''} · ${r.os || ''}`.trim(),
+          lastAt: r.created_at,
+          events: [],
+        });
+      }
+      const sess = sessionMap.get(sid);
+      if (!sess.email && r.event_details?.email) sess.email = r.event_details.email;
+      sess.events.push({
+        type: r.event_type,
+        path: (r.path || '').split('?')[0],
+        text: r.event_details?.text || null,
+        at: r.created_at,
+      });
+    });
+    const recentSessions = Array.from(sessionMap.values()).slice(0, 20);
+
+    return {
+      uniqueVisitors,
+      totalPageviews: pageviews.length,
+      totalClicks: clicks.length,
+      mobilePct,
+      funnelStages,
+      topFunnelMax,
+      clickHeatmap,
+      maxClicks,
+      sources,
+      osBreakdown,
+      recentSessions,
+    };
+  }, [analyticsRows]);
 
   // Actions
   const handlePlaySong = async (song: any) => {
@@ -457,6 +573,7 @@ export default function AdminDashboard() {
             <div className="space-y-1.5 flex-1">
               {([
                 { id: 'inicio', label: 'Inicio & Radar KPIs', icon: Activity },
+                { id: 'trafico', label: 'Tráfico y Mapa de Calor', icon: Flame },
                 { id: 'liberar', label: 'Liberar / Cobros Locales', icon: Unlock },
                 { id: 'usuarios', label: `Usuarios (${profiles.length})`, icon: Users },
                 { id: 'loveflix', label: `Pedidos Loveflix (${memories.length})`, icon: Heart },
@@ -535,6 +652,7 @@ export default function AdminDashboard() {
         <div className="flex max-w-5xl mx-auto mt-3 gap-2 overflow-x-auto pb-1">
           {([
             { id: 'inicio', label: 'Inicio', icon: Activity },
+            { id: 'trafico', label: 'Tráfico / Calor', icon: Flame },
             { id: 'liberar', label: 'Liberar / Local', icon: Unlock },
             { id: 'usuarios', label: `Usuarios (${profiles.length})`, icon: Users },
             { id: 'loveflix', label: `Loveflix (${memories.length})`, icon: Heart },
@@ -702,7 +820,175 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ================= TAB 2: LIBERAR / VENTAS LOCALES ================= */}
+        {/* ================= TAB 2: TRÁFICO, ABANDONO Y MAPA DE CALOR ================= */}
+        {activeTab === 'trafico' && (
+          <div className="space-y-5">
+            {/* KPIs de Tráfico */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
+                <p className="text-[10px] font-bold uppercase text-zinc-400">Visitantes Únicos</p>
+                <p className="text-2xl font-black text-white mt-1">{trafficInsights.uniqueVisitors}</p>
+                <p className="text-[10px] text-zinc-500 mt-0.5">Últimos 1,500 eventos</p>
+              </div>
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
+                <p className="text-[10px] font-bold uppercase text-zinc-400">Páginas Vistas</p>
+                <p className="text-2xl font-black text-amber-300 mt-1">{trafficInsights.totalPageviews}</p>
+                <p className="text-[10px] text-zinc-500 mt-0.5">Navegaciones totales</p>
+              </div>
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
+                <p className="text-[10px] font-bold uppercase text-zinc-400">Clics Clave</p>
+                <p className="text-2xl font-black text-naranja-400 mt-1">{trafficInsights.totalClicks}</p>
+                <p className="text-[10px] text-zinc-500 mt-0.5">Botones de embudo</p>
+              </div>
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
+                <p className="text-[10px] font-bold uppercase text-zinc-400 flex items-center gap-1">
+                  <Smartphone size={12} /> Tráfico Móvil
+                </p>
+                <p className="text-2xl font-black text-emerald-400 mt-1">{trafficInsights.mobilePct}%</p>
+                <p className="text-[10px] text-zinc-500 mt-0.5">Desde celular</p>
+              </div>
+            </div>
+
+            {/* Embudo: ¿Dónde se quedan los usuarios? */}
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-black uppercase tracking-wider text-white">
+                  📍 ¿Dónde se quedan? (Embudo por Etapa)
+                </h2>
+                <span className="text-[10px] text-zinc-500 font-bold">Visitantes únicos</span>
+              </div>
+              <div className="space-y-3">
+                {trafficInsights.funnelStages.map((stage, idx) => {
+                  const pct = Math.round((stage.visitors / trafficInsights.topFunnelMax) * 100);
+                  const prev = idx > 0 ? trafficInsights.funnelStages[idx - 1].visitors : stage.visitors;
+                  const drop = prev > 0 && idx > 0 ? Math.max(0, Math.round(((prev - stage.visitors) / prev) * 100)) : 0;
+                  return (
+                    <div key={stage.key} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-zinc-200">{stage.label}</span>
+                        <div className="flex items-center gap-2">
+                          {idx > 0 && drop > 0 && (
+                            <span className="text-[10px] font-bold text-red-400">-{drop}%</span>
+                          )}
+                          <span className="font-black text-white">{stage.visitors}</span>
+                        </div>
+                      </div>
+                      <div className="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                        <div
+                          className="h-full bg-gradient-to-r from-naranja-500 via-rose-500 to-amber-400 rounded-full transition-all"
+                          style={{ width: `${Math.max(pct, stage.visitors > 0 ? 4 : 0)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mapa de Calor de Clics */}
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Flame size={15} className="text-red-500" />
+                  Mapa de Calor de Botones (Top Clics)
+                </h2>
+                <span className="text-[10px] text-zinc-500 font-bold">Intensidad</span>
+              </div>
+              <div className="space-y-2.5">
+                {trafficInsights.clickHeatmap.map((item, i) => {
+                  const intensity = Math.round((item.count / trafficInsights.maxClicks) * 100);
+                  const heatColor =
+                    intensity >= 75
+                      ? 'from-red-600 to-orange-500'
+                      : intensity >= 40
+                        ? 'from-orange-500 to-amber-400'
+                        : 'from-amber-400 to-yellow-300';
+                  return (
+                    <div key={item.label + i} className="bg-zinc-950 border border-zinc-800/80 rounded-xl p-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-zinc-200 truncate">{item.label}</span>
+                        <span className="px-2 py-0.5 rounded-md bg-red-500/20 text-amber-300 text-[10px] font-black shrink-0">
+                          🔥 {item.count} clics
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-zinc-900 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full bg-gradient-to-r ${heatColor} rounded-full`}
+                          style={{ width: `${Math.max(intensity, 8)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+                {trafficInsights.clickHeatmap.length === 0 && (
+                  <p className="text-xs text-zinc-500 text-center py-4">Aún no hay clics registrados.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Origen de Tráfico + Dispositivos */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-2.5">
+                <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                  <Globe size={14} className="text-sky-400" /> Origen de Visitantes
+                </h3>
+                {trafficInsights.sources.map((s) => (
+                  <div key={s.name} className="flex items-center justify-between text-xs py-1 border-b border-zinc-800/60 last:border-0">
+                    <span className="text-zinc-300 font-semibold">{s.name}</span>
+                    <span className="font-black text-white">{s.visitors}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-2.5">
+                <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                  <Smartphone size={14} className="text-emerald-400" /> Sistemas Operativos
+                </h3>
+                {trafficInsights.osBreakdown.map((o) => (
+                  <div key={o.name} className="flex items-center justify-between text-xs py-1 border-b border-zinc-800/60 last:border-0">
+                    <span className="text-zinc-300 font-semibold">{o.name}</span>
+                    <span className="font-black text-white">{o.visitors}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Recorrido Paso a Paso de Sesiones Recientes */}
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <h2 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+                👣 Recorrido de Últimas Sesiones ({trafficInsights.recentSessions.length})
+              </h2>
+              <div className="space-y-2.5">
+                {trafficInsights.recentSessions.map((sess: any) => (
+                  <div key={sess.id} className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-black text-amber-300 truncate">
+                        {sess.email || `Visitante ${String(sess.id).slice(0, 6)}`}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 shrink-0">{sess.device}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {sess.events.slice(0, 6).reverse().map((ev: any, idx: number) => (
+                        <span
+                          key={idx}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                            ev.type === 'click'
+                              ? 'bg-naranja-500/20 text-naranja-300 border border-naranja-500/30'
+                              : 'bg-zinc-900 text-zinc-300 border border-zinc-800'
+                          }`}
+                        >
+                          {ev.type === 'click' ? `👆 ${ev.text?.slice(0, 22)}` : ev.path}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= TAB 3: LIBERAR / VENTAS LOCALES ================= */}
         {activeTab === 'liberar' && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-2.5">
@@ -1122,14 +1408,14 @@ export default function AdminDashboard() {
       </main>
 
       {/* ================= BARRA INFERIOR FIJA EN MÓVIL ================= */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#121318]/95 backdrop-blur-lg border-t border-zinc-800 px-2 py-2">
+      <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#121318]/95 backdrop-blur-lg border-t border-zinc-800 px-1.5 py-2">
         <div className="grid grid-cols-5 gap-1">
           {([
             { id: 'inicio', label: 'Inicio', icon: Activity },
+            { id: 'trafico', label: 'Tráfico', icon: Flame },
             { id: 'liberar', label: 'Liberar', icon: Unlock },
             { id: 'usuarios', label: 'Usuarios', icon: Users },
             { id: 'loveflix', label: 'Loveflix', icon: Heart },
-            { id: 'sistema', label: 'Sistema', icon: Power },
           ] as const).map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
