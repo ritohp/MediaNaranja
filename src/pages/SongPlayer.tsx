@@ -1086,7 +1086,7 @@ export default function SongPlayer() {
                   }}
                   className="w-full py-2 px-4 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-stone-600 text-xs font-semibold transition-all cursor-pointer"
                 >
-                  ¿No era lo que esperabas o le cambiarías algo? Cuéntanos
+                  ¿Qué te pareció tu canción? Tu opinión nos ayuda a mejorar
                 </button>
               )}
               <div>
@@ -1118,7 +1118,7 @@ export default function SongPlayer() {
                     ¿Qué te pareció tu canción?
                   </h3>
                   <p className="text-stone-500 text-xs md:text-sm leading-relaxed">
-                    Tu opinión rápida nos ayuda a que cada canción sea realmente especial.
+                    Tu opinión es muy importante para mejorar nuestro servicio.
                   </p>
                 </div>
                 <div className="space-y-2.5 text-left">
