@@ -168,6 +168,23 @@ export default function CouplesLanding() {
               <strong className="text-amber-200">3 vales de promesas para su 2027</strong>.
             </p>
 
+            {/* VISUAL DEL REGALO FÍSICO + EXPERIENCIA EN EL CELULAR */}
+            <div className="max-w-sm sm:max-w-md mx-auto lg:mx-0">
+              <div className="relative rounded-3xl overflow-hidden border-2 border-amber-400/50 shadow-[0_22px_55px_-12px_rgba(245,158,11,0.35)] bg-zinc-950">
+                <img
+                  src="/loveflix-navidad-hero.jpg"
+                  alt="Lámina navideña Loveflix enmarcada y experiencia interactiva en el celular al escanear el código QR"
+                  className="w-full h-auto max-h-[430px] object-cover object-center"
+                  loading="eager"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 py-3 text-left">
+                  <p className="text-[11px] sm:text-xs font-bold text-amber-200 drop-shadow">
+                    ✨ Lámina PDF lista para imprimir + experiencia Loveflix en su celular
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {/* CTA PRINCIPAL */}
             <div className="space-y-3 pt-1">
               <button
