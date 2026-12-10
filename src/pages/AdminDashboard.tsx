@@ -88,6 +88,7 @@ export default function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [userFilter, setUserFilter] = useState<'all' | 'unconfirmed' | 'paid' | 'feedback'>('all');
   const [userDateFilter, setUserDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all');
+  const [trafficDateFilter, setTrafficDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all');
   const [unlockFilter, setUnlockFilter] = useState<'pending' | 'all'>('pending');
   const [loveflixFilter, setLoveflixFilter] = useState<'all' | 'paid' | 'pending' | 'christmas'>('all');
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
@@ -228,11 +229,24 @@ export default function AdminDashboard() {
     };
   }, [payments, songs, profiles, memories]);
 
-  // Traffic, Drop-off Funnel & Click Heatmap Analytics
+  // Traffic, Drop-off Funnel & Click Heatmap Analytics (with date-range filter)
   const trafficInsights = useMemo(() => {
-    const pageviews = analyticsRows.filter((r) => r.event_type === 'pageview');
-    const clicks = analyticsRows.filter((r) => r.event_type === 'click');
-    const uniqueVisitors = new Set(analyticsRows.map((r) => r.visitor_id)).size;
+    const now = Date.now();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const filteredRows = analyticsRows.filter((r) => {
+      if (trafficDateFilter === 'all' || !r.created_at) return true;
+      const ms = new Date(r.created_at).getTime();
+      if (trafficDateFilter === 'today') return ms >= todayStart.getTime();
+      if (trafficDateFilter === '7d') return ms >= now - 7 * 24 * 60 * 60 * 1000;
+      if (trafficDateFilter === '30d') return ms >= now - 30 * 24 * 60 * 60 * 1000;
+      return true;
+    });
+
+    const pageviews = filteredRows.filter((r) => r.event_type === 'pageview');
+    const clicks = filteredRows.filter((r) => r.event_type === 'click');
+    const uniqueVisitors = new Set(filteredRows.map((r) => r.visitor_id)).size;
     const mobileCount = pageviews.filter((r) => r.device_type === 'Mobile').length;
     const mobilePct = pageviews.length > 0 ? Math.round((mobileCount / pageviews.length) * 100) : 0;
 
@@ -302,7 +316,7 @@ export default function AdminDashboard() {
 
     // 5. Recent Sessions Journey (grouped by session_id)
     const sessionMap = new Map<string, any>();
-    analyticsRows.forEach((r) => {
+    filteredRows.forEach((r) => {
       const sid = r.session_id || r.visitor_id;
       if (!sessionMap.has(sid)) {
         sessionMap.set(sid, {
@@ -337,7 +351,7 @@ export default function AdminDashboard() {
       osBreakdown,
       recentSessions,
     };
-  }, [analyticsRows]);
+  }, [analyticsRows, trafficDateFilter]);
 
   // Actions
   const handlePlaySong = async (song: any) => {
@@ -836,6 +850,30 @@ export default function AdminDashboard() {
         {/* ================= TAB 2: TRÁFICO, ABANDONO Y MAPA DE CALOR ================= */}
         {activeTab === 'trafico' && (
           <div className="space-y-5">
+            {/* Filtro de Fecha Global para Tráfico, Embudo, Mapa de Calor y Sesiones */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {([
+                  { id: 'all', label: 'Todo el historial' },
+                  { id: 'today', label: '📅 Hoy' },
+                  { id: '7d', label: 'Últimos 7 días' },
+                  { id: '30d', label: 'Últimos 30 días' },
+                ] as const).map((df) => (
+                  <button
+                    key={df.id}
+                    onClick={() => setTrafficDateFilter(df.id)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
+                      trafficDateFilter === df.id
+                        ? 'bg-amber-400 text-black shadow'
+                        : 'bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white'
+                    }`}
+                  >
+                    {df.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* KPIs de Tráfico */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
@@ -972,12 +1010,30 @@ export default function AdminDashboard() {
                 👣 Recorrido de Últimas Sesiones ({trafficInsights.recentSessions.length})
               </h2>
               <div className="space-y-2.5">
-                {trafficInsights.recentSessions.map((sess: any) => (
+                {trafficInsights.recentSessions.map((sess: any) => {
+                  const sessTime = sess.lastAt
+                    ? new Date(sess.lastAt).toLocaleString('es-MX', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: true,
+                      })
+                    : '';
+                  return (
                   <div key={sess.id} className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-black text-amber-300 truncate">
-                        {sess.email || `Visitante ${String(sess.id).slice(0, 6)}`}
-                      </span>
+                      <div className="min-w-0">
+                        <span className="font-black text-amber-300 truncate block">
+                          {sess.email || `Visitante ${String(sess.id).slice(0, 6)}`}
+                        </span>
+                        {sessTime && (
+                          <span className="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5">
+                            <Clock size={10} className="text-zinc-500" />
+                            {sessTime}
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[10px] text-zinc-500 shrink-0">{sess.device}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -995,7 +1051,11 @@ export default function AdminDashboard() {
                       ))}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
+                {trafficInsights.recentSessions.length === 0 && (
+                  <p className="text-xs text-zinc-500 text-center py-6">Sin sesiones en este rango de fechas.</p>
+                )}
               </div>
             </div>
           </div>
