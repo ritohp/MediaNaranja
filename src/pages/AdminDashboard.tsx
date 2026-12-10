@@ -76,6 +76,12 @@ export default function AdminDashboard() {
   const [analyticsRows, setAnalyticsRows] = useState<any[]>([]);
   const [analyticsCount, setAnalyticsCount] = useState({ uniqueVisitors: 0, pageViews: 0 });
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [kieBalance, setKieBalance] = useState<{
+    credits: number;
+    creditsPerGeneration: number;
+    estimatedSongsLeft: number;
+  } | null>(null);
+  const [kieError, setKieError] = useState<string | null>(null);
 
   // Kill-Switch state
   const [genEnabled, setGenEnabled] = useState(true);
@@ -151,6 +157,23 @@ export default function AdminDashboard() {
       if (settingsData?.value) {
         setGenEnabled(settingsData.value.enabled !== false);
         if (settingsData.value.message) setGenPauseMessage(settingsData.value.message);
+      }
+
+      // Live Kie.ai credit balance (admin-only Edge Function endpoint)
+      try {
+        const { data: kieRes, error: kieErr } = await supabase.functions.invoke('generate-music?action=credits');
+        if (kieErr || kieRes?.error || typeof kieRes?.credits !== 'number') {
+          setKieError(kieRes?.error || 'No disponible');
+        } else {
+          setKieBalance({
+            credits: kieRes.credits,
+            creditsPerGeneration: kieRes.creditsPerGeneration || 12,
+            estimatedSongsLeft: kieRes.estimatedSongsLeft ?? Math.floor(kieRes.credits / 12),
+          });
+          setKieError(null);
+        }
+      } catch {
+        setKieError('Sin conexión con Kie.ai');
       }
     } catch (err) {
       console.error('SuperAdmin fetch error:', err);
@@ -769,6 +792,47 @@ export default function AdminDashboard() {
                   {kpis.paidSongsCount} canciones • {kpis.paidMemoriesCount} Loveflix
                 </p>
               </div>
+            </div>
+
+            {/* Tarjeta en Vivo: Saldo de Créditos Kie.ai */}
+            <div className={`rounded-2xl p-4 border flex items-center justify-between gap-3 ${
+              kieBalance && kieBalance.estimatedSongsLeft < 10
+                ? 'bg-red-950/50 border-red-500/60'
+                : 'bg-gradient-to-r from-zinc-900 via-zinc-900 to-amber-950/30 border-amber-500/30'
+            }`}>
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Music size={12} /> Saldo Real Kie.ai (Suno V5)
+                </p>
+                {kieBalance ? (
+                  <>
+                    <div className="flex items-baseline gap-2 mt-1">
+                      <span className="text-2xl font-black text-white">
+                        ~{kieBalance.estimatedSongsLeft.toLocaleString()} canciones
+                      </span>
+                      <span className="text-xs font-bold text-amber-300">
+                        ({kieBalance.credits.toLocaleString()} créditos)
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-zinc-400 mt-0.5">
+                      Cálculo: {kieBalance.creditsPerGeneration} créditos por generación (entrega 2 versiones)
+                      {kieBalance.estimatedSongsLeft < 10 ? ' • ⚠️ ¡Recarga saldo pronto!' : ''}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {kieError ? `⚠️ ${kieError}` : 'Consultando saldo en vivo...'}
+                  </p>
+                )}
+              </div>
+              <a
+                href="https://kie.ai"
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 text-[11px] font-black shrink-0 flex items-center gap-1"
+              >
+                Kie.ai <ExternalLink size={12} />
+              </a>
             </div>
 
             {/* Acceso Rápido Ventas Locales */}
