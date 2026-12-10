@@ -87,6 +87,7 @@ export default function AdminDashboard() {
   // Filters & UI state
   const [searchQuery, setSearchQuery] = useState('');
   const [userFilter, setUserFilter] = useState<'all' | 'unconfirmed' | 'paid' | 'feedback'>('all');
+  const [userDateFilter, setUserDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all');
   const [unlockFilter, setUnlockFilter] = useState<'pending' | 'all'>('pending');
   const [loveflixFilter, setLoveflixFilter] = useState<'all' | 'paid' | 'pending' | 'christmas'>('all');
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
@@ -510,16 +511,28 @@ export default function AdminDashboard() {
   }, [songs, unlockFilter, q, memoryBySongId, profileById]);
 
   const filteredUsers = useMemo(() => {
+    const now = Date.now();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
     return profiles.filter((p) => {
       const userSongs = songs.filter((s) => s.user_id === p.id);
       const hasPaid = userSongs.some((s) => s.is_paid);
       if (userFilter === 'unconfirmed' && p.email_confirmed) return false;
       if (userFilter === 'paid' && !hasPaid) return false;
       if (userFilter === 'feedback' && !p.feedback_reason) return false;
+
+      if (userDateFilter !== 'all' && p.created_at) {
+        const createdMs = new Date(p.created_at).getTime();
+        if (userDateFilter === 'today' && createdMs < todayStart.getTime()) return false;
+        if (userDateFilter === '7d' && createdMs < now - 7 * 24 * 60 * 60 * 1000) return false;
+        if (userDateFilter === '30d' && createdMs < now - 30 * 24 * 60 * 60 * 1000) return false;
+      }
+
       if (!q) return true;
       return (p.email || '').toLowerCase().includes(q);
     });
-  }, [profiles, songs, userFilter, q]);
+  }, [profiles, songs, userFilter, userDateFilter, q]);
 
   const filteredMemories = useMemo(() => {
     return memories.filter((m) => {
@@ -1114,6 +1127,33 @@ export default function AdminDashboard() {
               />
             </div>
 
+            {/* Filtro de Fecha de Registro */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {([
+                  { id: 'all', label: 'Todas las fechas' },
+                  { id: 'today', label: '📅 Hoy' },
+                  { id: '7d', label: 'Últimos 7 días' },
+                  { id: '30d', label: 'Últimos 30 días' },
+                ] as const).map((df) => (
+                  <button
+                    key={df.id}
+                    onClick={() => setUserDateFilter(df.id)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap cursor-pointer ${
+                      userDateFilter === df.id
+                        ? 'bg-amber-400 text-black'
+                        : 'bg-zinc-900 text-zinc-400 border border-zinc-800'
+                    }`}
+                  >
+                    {df.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] font-black text-zinc-400 shrink-0">
+                {filteredUsers.length} usr
+              </span>
+            </div>
+
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               {([
                 { id: 'all', label: 'Todos' },
@@ -1134,10 +1174,20 @@ export default function AdminDashboard() {
             </div>
 
             <div className="space-y-2.5">
-              {filteredUsers.slice(0, 50).map((u) => {
+              {filteredUsers.slice(0, 80).map((u) => {
                 const uSongs = songs.filter((s) => s.user_id === u.id);
                 const isExpanded = expandedUserId === u.id;
                 const hasPaid = uSongs.some((s) => s.is_paid);
+                const formattedDate = u.created_at
+                  ? new Date(u.created_at).toLocaleString('es-MX', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: true,
+                    })
+                  : 'Sin fecha';
 
                 return (
                   <div key={u.id} className="bg-zinc-900/90 border border-zinc-800 rounded-2xl overflow-hidden">
@@ -1148,6 +1198,10 @@ export default function AdminDashboard() {
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-white truncate">{u.email}</p>
+                        <p className="text-[10.5px] text-zinc-400 font-medium mt-0.5 flex items-center gap-1">
+                          <Clock size={11} className="text-zinc-500 shrink-0" />
+                          <span>{formattedDate}</span>
+                        </p>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                             u.email_confirmed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'

@@ -69,6 +69,68 @@ export default function Home() {
         }
       `}</style>
 
+      {/* --- 0. SPOTLIGHT TEMPORADA: ESPECIAL DE NAVIDAD LOVEFLIX (PAREJAS) --- */}
+      <section className="pt-20 pb-10 px-4 sm:px-6 bg-gradient-to-b from-[#1a050a] via-[#120408] to-[#FFFBF7]">
+        <div className="max-w-6xl mx-auto">
+          <div className="relative rounded-[2rem] overflow-hidden border-2 border-amber-400/50 bg-gradient-to-br from-[#2a0710] via-[#140509] to-black shadow-[0_25px_70px_-15px_rgba(225,29,72,0.45)] p-5 sm:p-8 lg:p-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+              <div className="lg:col-span-7 space-y-4 text-center lg:text-left">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-950/90 border border-amber-400/50 text-amber-200 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em]">
+                  <span>🎄</span> Regalo Estrella de Navidad • Parejas
+                </div>
+
+                <h1 className="text-3xl sm:text-5xl font-playfair font-bold text-white leading-[1.08]">
+                  Sorprende a tu pareja con su propio{' '}
+                  <span className="italic text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-400 to-red-500">
+                    Loveflix + Canción Inédita.
+                  </span>
+                </h1>
+
+                <p className="text-sm sm:text-base text-zinc-300 font-outfit leading-relaxed max-w-xl mx-auto lg:mx-0">
+                  Su historia convertida en canción profesional + mini página web interactiva con <strong className="text-amber-200">sobre de sello de cera</strong>, sus fotos, tu nota de voz, <strong className="text-white">3 vales de promesas 2027</strong> y lámina PDF con código QR lista para enmarcar.
+                </p>
+
+                <div className="pt-2 space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/parejas')}
+                    className="w-full sm:w-auto px-8 sm:px-10 py-4 sm:py-5 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 hover:brightness-110 text-white rounded-2xl font-outfit font-black text-sm sm:text-base uppercase tracking-[0.14em] shadow-[0_18px_40px_-10px_rgba(225,29,72,0.75)] flex items-center justify-center gap-2.5 mx-auto lg:mx-0 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Sparkles size={18} />
+                    <span>Ver Especial Loveflix Navidad</span>
+                    <ArrowRight size={18} />
+                  </button>
+                  <p className="text-[11px] text-emerald-400 font-bold">
+                    ✓ Escuchas tu canción gratis antes de pagar • Listo en 3 minutos
+                  </p>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5">
+                <div
+                  onClick={() => navigate('/parejas')}
+                  className="relative rounded-2xl overflow-hidden border border-amber-400/40 shadow-2xl cursor-pointer group max-w-sm mx-auto"
+                >
+                  <img
+                    src="/loveflix-navidad-hero.jpg"
+                    alt="Lámina navideña Loveflix y experiencia interactiva en el celular"
+                    className="w-full h-auto max-h-[340px] object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-4 py-3 flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-amber-200">
+                      🎬 Toca para ver cómo funciona
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[9px] font-black uppercase">
+                      LOVEFLIX
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* --- 1. HERO: EL REGALO MÁS EMOTIVO --- */}
       <section className="py-20 px-6 relative overflow-hidden bg-gradient-to-b from-[#FFFBF7] to-[#FFF0F0] border-b border-orange-50">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
