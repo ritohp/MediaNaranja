@@ -306,19 +306,35 @@ export default function AdminDashboard() {
       .slice(0, 12);
     const maxClicks = Math.max(...clickHeatmap.map((c) => c.count), 1);
 
+    // Helper para clasificar origen de tráfico de un evento
+    const detectTrafficSource = (rawPath: string, rawRef: string) => {
+      const path = (rawPath || '').toLowerCase();
+      const ref = (rawRef || '').toLowerCase();
+      if (path.includes('fbclid') || path.includes('utm_source=fb') || path.includes('facebook') || ref.includes('facebook') || ref.includes('fb.com') || ref.includes('lm.facebook')) {
+        return 'Facebook / Meta';
+      }
+      if (path.includes('instagram') || ref.includes('instagram') || ref.includes('l.instagram')) {
+        return 'Instagram';
+      }
+      if (path.includes('ttclid') || path.includes('tiktok') || ref.includes('tiktok')) {
+        return 'TikTok';
+      }
+      if (ref.includes('whatsapp') || ref.includes('wa.me') || path.includes('whatsapp')) {
+        return 'WhatsApp';
+      }
+      if (ref.includes('google') || path.includes('gclid')) {
+        return 'Google';
+      }
+      if (ref && ref !== 'direct' && !ref.includes('medianaranja.mx')) {
+        return 'Otro enlace';
+      }
+      return 'Directo';
+    };
+
     // 3. Traffic Sources (UTM + Referrer)
     const sourceMap = new Map<string, Set<string>>();
     pageviews.forEach((r) => {
-      const path = (r.path || '').toLowerCase();
-      const ref = (r.referrer || '').toLowerCase();
-      let src = 'Directo';
-      if (path.includes('fbclid') || path.includes('utm_source=fb') || path.includes('facebook') || ref.includes('facebook') || ref.includes('fb.com')) src = 'Facebook / Meta';
-      else if (path.includes('instagram') || ref.includes('instagram') || ref.includes('l.instagram')) src = 'Instagram';
-      else if (path.includes('ttclid') || path.includes('tiktok') || ref.includes('tiktok')) src = 'TikTok';
-      else if (ref.includes('google')) src = 'Google';
-      else if (ref.includes('whatsapp') || ref.includes('wa.me')) src = 'WhatsApp';
-      else if (ref && ref !== 'direct' && !ref.includes('medianaranja.mx')) src = 'Otro enlace';
-
+      const src = detectTrafficSource(r.path, r.referrer);
       if (!sourceMap.has(src)) sourceMap.set(src, new Set());
       sourceMap.get(src)!.add(r.visitor_id);
     });
@@ -337,29 +353,71 @@ export default function AdminDashboard() {
       .map(([name, set]) => ({ name, visitors: set.size }))
       .sort((a, b) => b.visitors - a.visitors);
 
-    // 5. Recent Sessions Journey (grouped by session_id)
-    const sessionMap = new Map<string, any>();
+    // 5. Unified Unique Visitor Journeys (identity stitching: visitor_id -> email)
+    const visitorToEmail = new Map<string, string>();
+    analyticsRows.forEach((r) => {
+      if (r.visitor_id && r.event_details?.email) {
+        visitorToEmail.set(r.visitor_id, r.event_details.email);
+      }
+    });
+
+    const personMap = new Map<string, any>();
     filteredRows.forEach((r) => {
-      const sid = r.session_id || r.visitor_id;
-      if (!sessionMap.has(sid)) {
-        sessionMap.set(sid, {
-          id: sid,
-          email: r.event_details?.email || null,
+      const knownEmail = r.event_details?.email || (r.visitor_id ? visitorToEmail.get(r.visitor_id) : null) || null;
+      const personKey = knownEmail ? `email:${knownEmail.toLowerCase()}` : `visitor:${r.visitor_id || r.session_id}`;
+
+      if (!personMap.has(personKey)) {
+        personMap.set(personKey, {
+          id: personKey,
+          visitorCode: String(r.visitor_id || r.session_id || '').slice(0, 6),
+          email: knownEmail,
           device: `${r.device_type || ''} · ${r.os || ''}`.trim(),
           lastAt: r.created_at,
+          source: 'Directo',
+          campaign: null as string | null,
+          sessionIds: new Set<string>(),
           events: [],
         });
       }
-      const sess = sessionMap.get(sid);
-      if (!sess.email && r.event_details?.email) sess.email = r.event_details.email;
-      sess.events.push({
+
+      const person = personMap.get(personKey);
+      if (!person.email && knownEmail) person.email = knownEmail;
+      if (r.session_id) person.sessionIds.add(r.session_id);
+
+      // Prefer non-Direct source if detected on any event of this visitor
+      const evSource = detectTrafficSource(r.path, r.referrer);
+      if (evSource !== 'Directo' && person.source === 'Directo') {
+        person.source = evSource;
+      }
+      if (!person.campaign && typeof r.path === 'string' && r.path.includes('utm_campaign=')) {
+        try {
+          const qs = r.path.split('?')[1] || '';
+          const camp = new URLSearchParams(qs).get('utm_campaign');
+          if (camp) person.campaign = camp;
+        } catch {}
+      }
+
+      person.events.push({
         type: r.event_type,
         path: (r.path || '').split('?')[0],
         text: r.event_details?.text || null,
         at: r.created_at,
       });
     });
-    const recentSessions = Array.from(sessionMap.values()).slice(0, 20);
+
+    const fiveMinAgo = Date.now() - 5 * 60 * 1000;
+    const recentSessions = Array.from(personMap.values())
+      .map((p) => {
+        const lastMs = p.lastAt ? new Date(p.lastAt).getTime() : 0;
+        return {
+          ...p,
+          visitCount: Math.max(p.sessionIds.size, 1),
+          isOnline: lastMs >= fiveMinAgo,
+        };
+      })
+      .slice(0, 30);
+
+    const onlineNowCount = recentSessions.filter((s) => s.isOnline).length;
 
     return {
       uniqueVisitors,
@@ -373,6 +431,7 @@ export default function AdminDashboard() {
       sources,
       osBreakdown,
       recentSessions,
+      onlineNowCount,
     };
   }, [analyticsRows, trafficDateFilter]);
 
@@ -1068,11 +1127,22 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Recorrido Paso a Paso de Sesiones Recientes */}
+            {/* Recorrido Paso a Paso por Usuario Único (con Origen, Estado En Línea e Identidad Unificada) */}
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
-              <h2 className="text-xs font-black uppercase tracking-wider text-zinc-300">
-                👣 Recorrido de Últimas Sesiones ({trafficInsights.recentSessions.length})
-              </h2>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+                  👣 Visitantes Únicos y su Recorrido ({trafficInsights.recentSessions.length})
+                </h2>
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black flex items-center gap-1.5 ${
+                  trafficInsights.onlineNowCount > 0
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'bg-zinc-800 text-zinc-400'
+                }`}>
+                  <span className={`w-2 h-2 rounded-full ${trafficInsights.onlineNowCount > 0 ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-600'}`} />
+                  {trafficInsights.onlineNowCount} en línea ahora
+                </span>
+              </div>
+
               <div className="space-y-2.5">
                 {trafficInsights.recentSessions.map((sess: any) => {
                   const sessTime = sess.lastAt
@@ -1084,41 +1154,82 @@ export default function AdminDashboard() {
                         hour12: true,
                       })
                     : '';
+
+                  const sourceBadgeStyle =
+                    sess.source === 'Facebook / Meta'
+                      ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                      : sess.source === 'Instagram'
+                        ? 'bg-pink-500/20 text-pink-300 border-pink-500/30'
+                        : sess.source === 'TikTok'
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                          : sess.source === 'WhatsApp'
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                            : sess.source === 'Google'
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              : 'bg-zinc-800 text-zinc-300 border-zinc-700';
+
                   return (
-                  <div key={sess.id} className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <div className="min-w-0">
-                        <span className="font-black text-amber-300 truncate block">
-                          {sess.email || `Visitante ${String(sess.id).slice(0, 6)}`}
-                        </span>
-                        {sessTime && (
-                          <span className="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5">
-                            <Clock size={10} className="text-zinc-500" />
-                            {sessTime}
-                          </span>
-                        )}
+                    <div
+                      key={sess.id}
+                      className={`bg-zinc-950 border rounded-xl p-3 space-y-2.5 ${
+                        sess.isOnline ? 'border-emerald-500/50 shadow-[0_0_15px_-5px_rgba(16,185,129,0.4)]' : 'border-zinc-800'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2 text-[11px]">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {sess.isOnline && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-black uppercase">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                En línea
+                              </span>
+                            )}
+                            <span className="font-black text-amber-300 truncate">
+                              {sess.email ? `👤 ${sess.email}` : `Visitante #${sess.visitorCode}`}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`px-2 py-0.5 rounded-md border text-[9.5px] font-bold ${sourceBadgeStyle}`}>
+                              {sess.source}{sess.campaign ? ` · ${sess.campaign}` : ''}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-bold ${
+                              sess.visitCount > 1
+                                ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                                : 'bg-zinc-900 text-zinc-400 border border-zinc-800'
+                            }`}>
+                              {sess.visitCount > 1 ? `🔁 Recurrente (${sess.visitCount} sesiones)` : '✨ Usuario único nuevo'}
+                            </span>
+                            {sessTime && (
+                              <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                                <Clock size={10} className="text-zinc-500" />
+                                {sessTime}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-zinc-500 shrink-0">{sess.device}</span>
                       </div>
-                      <span className="text-[10px] text-zinc-500 shrink-0">{sess.device}</span>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {sess.events.slice(0, 8).reverse().map((ev: any, idx: number) => (
+                          <span
+                            key={idx}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                              ev.type === 'click'
+                                ? 'bg-naranja-500/20 text-naranja-300 border border-naranja-500/30'
+                                : 'bg-zinc-900 text-zinc-300 border border-zinc-800'
+                            }`}
+                          >
+                            {ev.type === 'click' ? `👆 ${ev.text?.slice(0, 22)}` : ev.path}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {sess.events.slice(0, 6).reverse().map((ev: any, idx: number) => (
-                        <span
-                          key={idx}
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
-                            ev.type === 'click'
-                              ? 'bg-naranja-500/20 text-naranja-300 border border-naranja-500/30'
-                              : 'bg-zinc-900 text-zinc-300 border border-zinc-800'
-                          }`}
-                        >
-                          {ev.type === 'click' ? `👆 ${ev.text?.slice(0, 22)}` : ev.path}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
                   );
                 })}
                 {trafficInsights.recentSessions.length === 0 && (
-                  <p className="text-xs text-zinc-500 text-center py-6">Sin sesiones en este rango de fechas.</p>
+                  <p className="text-xs text-zinc-500 text-center py-6">Sin visitantes en este rango de fechas.</p>
                 )}
               </div>
             </div>
