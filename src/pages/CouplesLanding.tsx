@@ -36,7 +36,11 @@ export default function CouplesLanding() {
   const demoAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const handleStart = () => {
-    localStorage.removeItem('mn_draft_song');
+    try {
+      localStorage.removeItem('mn_draft_song');
+    } catch {
+      // Algunos WebViews estrictos (TikTok/iOS privado) bloquean localStorage; no impedir la navegación
+    }
     navigate('/crear-cancion?category=pareja');
   };
 
@@ -130,7 +134,7 @@ export default function CouplesLanding() {
       {/* HERO CINEMATOGRÁFICO NAVIDEÑO + MOCKUP INTERACTIVO EN VIVO   */}
       {/* ============================================================ */}
       <section
-        className="relative pt-16 sm:pt-20 pb-16 sm:pb-24 px-4 sm:px-6 z-10"
+        className="relative pt-14 sm:pt-20 pb-14 sm:pb-24 px-4 sm:px-6 z-10"
         style={{
           backgroundImage:
             'radial-gradient(ellipse 85% 45% at 50% 0%, rgba(245,158,11,0.22), transparent 65%), radial-gradient(circle at 15% 40%, rgba(225,29,72,0.25), transparent 55%), radial-gradient(circle at 85% 70%, rgba(6,95,70,0.2), transparent 55%), linear-gradient(180deg, #22050c 0%, #100509 55%, #0b0407 100%)',
@@ -179,15 +183,15 @@ export default function CouplesLanding() {
             </p>
 
             {/* VISUAL DEL REGALO FÍSICO + EXPERIENCIA EN EL CELULAR */}
-            <div className="max-w-sm sm:max-w-md mx-auto lg:mx-0">
+            <div className="max-w-xs sm:max-w-md mx-auto lg:mx-0">
               <div className="relative rounded-3xl overflow-hidden border-2 border-amber-400/50 shadow-[0_22px_55px_-12px_rgba(245,158,11,0.35)] bg-zinc-950">
                 <img
                   src="/loveflix-navidad-hero.jpg"
                   alt="Lámina navideña Loveflix enmarcada y experiencia interactiva en el celular al escanear el código QR"
-                  className="w-full h-auto max-h-[430px] object-cover object-center"
+                  className="w-full h-auto max-h-[290px] sm:max-h-[420px] object-cover object-center"
                   loading="eager"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 py-3 text-left">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 py-2.5 text-left">
                   <p className="text-[11px] sm:text-xs font-bold text-amber-200 drop-shadow">
                     ✨ Lámina PDF lista para imprimir + experiencia Loveflix en su celular
                   </p>
@@ -199,6 +203,7 @@ export default function CouplesLanding() {
             <div className="space-y-3 pt-1">
               <button
                 onClick={handleStart}
+                data-track="CTA Hero: Crear canción gratis"
                 className="w-full sm:w-auto px-8 sm:px-10 py-4.5 sm:py-5 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white rounded-2xl font-black text-sm sm:text-base uppercase tracking-[0.14em] shadow-[0_18px_45px_-10px_rgba(225,29,72,0.7)] hover:brightness-110 transition-all flex items-center justify-center gap-3 mx-auto lg:mx-0 active:scale-95 cursor-pointer"
               >
                 <Sparkles size={19} />
@@ -222,6 +227,7 @@ export default function CouplesLanding() {
                 <button
                   type="button"
                   onClick={toggleDemoAudio}
+                  data-track="Play Demo Real /parejas"
                   className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer ${
                     isPlayingDemo
                       ? 'bg-amber-400 text-red-950 shadow-lg shadow-amber-500/30'
@@ -797,6 +803,32 @@ export default function CouplesLanding() {
           </div>
         </div>
       </section>
+      {/* BARRA FLOTANTE INFERIOR EN MÓVIL (CTR TIKTOK / META ADS) */}
+      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#120408]/95 backdrop-blur-lg border-t border-amber-400/30 px-3 py-2.5 flex items-center gap-2 shadow-[0_-10px_30px_rgba(0,0,0,0.75)]">
+        <button
+          type="button"
+          onClick={toggleDemoAudio}
+          data-track="Sticky Bar: Escuchar Demo"
+          className={`px-3.5 py-3 rounded-xl font-black text-[11px] uppercase flex items-center gap-1.5 shrink-0 border transition active:scale-95 cursor-pointer ${
+            isPlayingDemo
+              ? 'bg-amber-400 text-red-950 border-amber-300'
+              : 'bg-zinc-900 text-amber-200 border-amber-400/40'
+          }`}
+        >
+          {isPlayingDemo ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+          <span>{isPlayingDemo ? 'Pausa' : 'Oír'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleStart}
+          data-track="Sticky Bar: Crear Canción Gratis"
+          className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg active:scale-95 transition cursor-pointer"
+        >
+          <Sparkles size={14} />
+          <span>Crear Canción Gratis</span>
+          <ArrowRight size={14} />
+        </button>
+      </div>
     </div>
   );
 }

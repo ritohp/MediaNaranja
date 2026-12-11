@@ -155,16 +155,63 @@ export default function AnalyticsTracker() {
 
     trackPageview();
 
+    // Rastreo de profundidad de lectura (Scroll Depth: 25%, 50%, 75%, 100%)
+    const firedDepths = new Set<number>();
+    const handleScroll = () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight <= 100) return;
+      const pct = Math.round((window.scrollY / docHeight) * 100);
+      [25, 50, 75, 100].forEach((milestone) => {
+        if (pct >= milestone && !firedDepths.has(milestone)) {
+          firedDepths.add(milestone);
+          supabase.from('mn_analytics').insert({
+            visitor_id: visitorId,
+            session_id: sessionId,
+            path: location.pathname + location.search,
+            device_type: deviceType,
+            os,
+            browser,
+            referrer,
+            event_type: 'scroll',
+            event_details: { depth: milestone }
+          }).then(() => {}, () => {});
+        }
+      });
+    };
+
+    // Captura de errores JS en WebViews (TikTok/Instagram/Facebook) para detectar pantallas en blanco
+    let errorSent = false;
+    const handleRuntimeError = (event: ErrorEvent) => {
+      if (errorSent) return;
+      errorSent = true;
+      supabase.from('mn_analytics').insert({
+        visitor_id: visitorId,
+        session_id: sessionId,
+        path: location.pathname + location.search,
+        device_type: deviceType,
+        os,
+        browser,
+        referrer,
+        event_type: 'js_error',
+        event_details: {
+          message: String(event.message || 'Unknown error').slice(0, 180),
+          source: String(event.filename || '').slice(0, 120),
+        }
+      }).then(() => {}, () => {});
+    };
+
     const handleGlobalClick = async (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const clickable = target.closest('button, a, [role="button"]');
       if (!clickable) return;
       
-      const text = clickable.textContent?.trim().substring(0, 50) || 'Icon/Image';
+      const trackedLabel = clickable.getAttribute('data-track');
+      const ariaLabel = clickable.getAttribute('aria-label');
+      const text = (trackedLabel || clickable.textContent?.trim() || ariaLabel || 'Icon/Image').substring(0, 50);
       const type = clickable.tagName.toLowerCase();
       
-      const importantKeywords = ['desbloquear', 'siguiente', 'completar', 'comprar', 'empezar', 'crear', 'registrar', 'entrar', 'continuar', 'generar', 'componer'];
-      const isImportant = importantKeywords.some(kw => text.toLowerCase().includes(kw));
+      const importantKeywords = ['desbloquear', 'siguiente', 'completar', 'comprar', 'empezar', 'crear', 'registrar', 'entrar', 'continuar', 'generar', 'componer', 'escuchar', 'reproducir', 'abrir sobre', 'loveflix'];
+      const isImportant = !!trackedLabel || importantKeywords.some(kw => text.toLowerCase().includes(kw));
       
       if (!isImportant) return; // Solo rastrear botones importantes de embudo para no saturar DB
 
@@ -203,7 +250,13 @@ export default function AnalyticsTracker() {
     };
 
     document.addEventListener('click', handleGlobalClick);
-    return () => document.removeEventListener('click', handleGlobalClick);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('error', handleRuntimeError);
+    return () => {
+      document.removeEventListener('click', handleGlobalClick);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('error', handleRuntimeError);
+    };
   }, [location.pathname, location.search]);
 
   return null;

@@ -269,9 +269,36 @@ export default function AdminDashboard() {
 
     const pageviews = filteredRows.filter((r) => r.event_type === 'pageview');
     const clicks = filteredRows.filter((r) => r.event_type === 'click');
+    const scrolls = filteredRows.filter((r) => r.event_type === 'scroll');
+    const jsErrors = filteredRows.filter((r) => r.event_type === 'js_error').slice(0, 10);
     const uniqueVisitors = new Set(filteredRows.map((r) => r.visitor_id)).size;
     const mobileCount = pageviews.filter((r) => r.device_type === 'Mobile').length;
     const mobilePct = pageviews.length > 0 ? Math.round((mobileCount / pageviews.length) * 100) : 0;
+
+    // Profundidad de lectura (Scroll Depth 25/50/75/100%) enfocada en /parejas si hay tráfico ahí
+    const parejasPageviews = pageviews.filter((r) => (r.path || '').split('?')[0].startsWith('/parejas'));
+    const useParejasScope = parejasPageviews.length > 0;
+    const scrollScopeLabel = useParejasScope ? '/parejas' : 'todas las páginas';
+    const scrollBaseVisitors = new Set(
+      (useParejasScope ? parejasPageviews : pageviews).map((r) => r.visitor_id)
+    ).size;
+    const scopedScrolls = useParejasScope
+      ? scrolls.filter((r) => (r.path || '').split('?')[0].startsWith('/parejas'))
+      : scrolls;
+    const scrollMilestones = [
+      { depth: 25, label: '25% · Pasó la portada y vio la foto' },
+      { depth: 50, label: '50% · Llegó al reproductor / Loveflix' },
+      { depth: 75, label: '75% · Vio cómo funciona y vales' },
+      { depth: 100, label: '100% · Leyó hasta el final' },
+    ].map((m) => {
+      const visitors = new Set(
+        scopedScrolls
+          .filter((r) => Number(r.event_details?.depth || 0) >= m.depth)
+          .map((r) => r.visitor_id)
+      ).size;
+      const pct = scrollBaseVisitors > 0 ? Math.min(100, Math.round((visitors / scrollBaseVisitors) * 100)) : 0;
+      return { ...m, visitors, pct };
+    });
 
     // 1. Funnel drop-off by route (unique visitors per stage)
     const stages = [
@@ -376,6 +403,7 @@ export default function AdminDashboard() {
           source: 'Directo',
           campaign: null as string | null,
           sessionIds: new Set<string>(),
+          maxScroll: 0,
           events: [],
         });
       }
@@ -397,12 +425,17 @@ export default function AdminDashboard() {
         } catch {}
       }
 
-      person.events.push({
-        type: r.event_type,
-        path: (r.path || '').split('?')[0],
-        text: r.event_details?.text || null,
-        at: r.created_at,
-      });
+      if (r.event_type === 'scroll') {
+        const d = Number(r.event_details?.depth || 0);
+        if (d > person.maxScroll) person.maxScroll = d;
+      } else {
+        person.events.push({
+          type: r.event_type,
+          path: (r.path || '').split('?')[0],
+          text: r.event_details?.text || r.event_details?.message || null,
+          at: r.created_at,
+        });
+      }
     });
 
     const fiveMinAgo = Date.now() - 5 * 60 * 1000;
@@ -426,6 +459,10 @@ export default function AdminDashboard() {
       mobilePct,
       funnelStages,
       topFunnelMax,
+      scrollMilestones,
+      scrollScopeLabel,
+      scrollBaseVisitors,
+      jsErrors,
       clickHeatmap,
       maxClicks,
       sources,
@@ -1059,6 +1096,60 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            {/* Profundidad de Lectura (Scroll Depth) + Salud JS en WebViews */}
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-xs font-black uppercase tracking-wider text-white">
+                  📜 ¿Hasta dónde bajan en {trafficInsights.scrollScopeLabel}?
+                </h2>
+                <span className="text-[10px] text-zinc-500 font-bold">
+                  Base: {trafficInsights.scrollBaseVisitors} visitantes
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {trafficInsights.scrollMilestones.map((m) => (
+                  <div key={m.depth} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-zinc-300">{m.label}</span>
+                      <span className="font-black text-white">
+                        {m.visitors} <span className="text-[10px] text-zinc-400 font-bold">({m.pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                      <div
+                        className="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 rounded-full transition-all"
+                        style={{ width: `${Math.max(m.pct, m.visitors > 0 ? 4 : 0)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-zinc-500">
+                Se registra automáticamente desde ahora conforme entren nuevos visitantes de TikTok / redes.
+              </p>
+
+              {/* Monitor de Errores JS en Navegadores (TikTok / Instagram / Móvil) */}
+              {trafficInsights.jsErrors.length === 0 ? (
+                <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between text-[11px]">
+                  <span className="text-emerald-300 font-bold flex items-center gap-1.5">
+                    <CheckCircle2 size={13} /> 0 pantallas en blanco / errores JS detectados
+                  </span>
+                  <span className="text-[10px] text-emerald-400/80 font-bold">WebViews OK</span>
+                </div>
+              ) : (
+                <div className="mt-2 p-3 rounded-xl bg-red-950/40 border border-red-500/40 space-y-2">
+                  <p className="text-xs font-black text-red-300 flex items-center gap-1.5">
+                    <AlertTriangle size={14} /> {trafficInsights.jsErrors.length} errores JS capturados en navegadores
+                  </p>
+                  {trafficInsights.jsErrors.map((err: any, idx: number) => (
+                    <div key={idx} className="text-[10px] bg-black/50 rounded-lg p-2 border border-red-500/20 text-red-200 font-mono break-all">
+                      <span className="text-amber-300">{(err.path || '').split('?')[0]}</span> · {err.os || 'OS'}: {err.event_details?.message || 'Error'}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Mapa de Calor de Clics */}
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
@@ -1212,16 +1303,27 @@ export default function AdminDashboard() {
                       </div>
 
                       <div className="flex flex-wrap gap-1.5">
+                        {sess.maxScroll > 0 && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                            📜 Bajó {sess.maxScroll}%
+                          </span>
+                        )}
                         {sess.events.slice(0, 8).reverse().map((ev: any, idx: number) => (
                           <span
                             key={idx}
                             className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
                               ev.type === 'click'
                                 ? 'bg-naranja-500/20 text-naranja-300 border border-naranja-500/30'
-                                : 'bg-zinc-900 text-zinc-300 border border-zinc-800'
+                                : ev.type === 'js_error'
+                                  ? 'bg-red-500/20 text-red-300 border border-red-500/40'
+                                  : 'bg-zinc-900 text-zinc-300 border border-zinc-800'
                             }`}
                           >
-                            {ev.type === 'click' ? `👆 ${ev.text?.slice(0, 22)}` : ev.path}
+                            {ev.type === 'click'
+                              ? `👆 ${ev.text?.slice(0, 22)}`
+                              : ev.type === 'js_error'
+                                ? `⚠️ Error JS`
+                                : ev.path}
                           </span>
                         ))}
                       </div>
