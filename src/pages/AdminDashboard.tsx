@@ -286,9 +286,10 @@ export default function AdminDashboard() {
       ? scrolls.filter((r) => (r.path || '').split('?')[0].startsWith('/parejas'))
       : scrolls;
     const scrollMilestones = [
-      { depth: 25, label: '25% · Pasó la portada y vio la foto' },
-      { depth: 50, label: '50% · Llegó al reproductor / Loveflix' },
-      { depth: 75, label: '75% · Vio cómo funciona y vales' },
+      { depth: 10, label: '10% · Inició desplazamiento (>80px)' },
+      { depth: 25, label: '25% · Pasó portada, demo y mockup' },
+      { depth: 50, label: '50% · Llegó a la mitad de la página' },
+      { depth: 75, label: '75% · Vio pasos, precios y vales' },
       { depth: 100, label: '100% · Leyó hasta el final' },
     ].map((m) => {
       const visitors = new Set(
@@ -405,6 +406,11 @@ export default function AdminDashboard() {
           campaign: null as string | null,
           sessionIds: new Set<string>(),
           maxScroll: 0,
+          maxElapsedSec: 0,
+          hasSecondSignal: false,
+          initialVisibility: 'unknown' as string,
+          heroVisible: false,
+          ctaVisible: false,
           pageviewCount: 0,
           clicksList: [] as string[],
           jsErrorsList: [] as string[],
@@ -433,15 +439,31 @@ export default function AdminDashboard() {
       }
 
       if (r.event_type === 'scroll') {
+        person.hasSecondSignal = true;
         const d = Number(r.event_details?.depth || 0);
         if (d > person.maxScroll) person.maxScroll = d;
+      } else if (r.event_type === 'heartbeat' || r.event_type === 'session_end') {
+        person.hasSecondSignal = true;
+        const sec = Number(r.event_details?.elapsed_sec || 0);
+        if (sec > person.maxElapsedSec) person.maxElapsedSec = sec;
+      } else if (r.event_type === 'milestone') {
+        person.hasSecondSignal = true;
+        const mName = r.event_details?.name;
+        if (mName === 'hero_visible') person.heroVisible = true;
+        if (mName === 'cta_visible') person.ctaVisible = true;
       } else {
         if (r.event_type === 'pageview') {
           person.pageviewCount += 1;
+          if (person.pageviewCount > 1) person.hasSecondSignal = true;
+          if (r.event_details?.visibility && person.initialVisibility === 'unknown') {
+            person.initialVisibility = String(r.event_details.visibility);
+          }
         } else if (r.event_type === 'click') {
+          person.hasSecondSignal = true;
           const lbl = String(r.event_details?.text || 'Botón').trim().slice(0, 36);
           if (lbl) person.clicksList.push(lbl);
         } else if (r.event_type === 'js_error') {
+          person.hasSecondSignal = true;
           const msg = String(r.event_details?.message || 'Error JS').slice(0, 90);
           person.jsErrorsList.push(msg);
         }
@@ -460,19 +482,48 @@ export default function AdminDashboard() {
         const lastMs = p.lastAt ? new Date(p.lastAt).getTime() : 0;
         const firstMs = p.firstAt ? new Date(p.firstAt).getTime() : lastMs;
         const diffSec = Math.max(0, Math.round((lastMs - firstMs) / 1000));
-        const durationLabel =
-          diffSec < 5
-            ? '< 5s'
-            : diffSec < 60
-              ? `${diffSec}s`
-              : diffSec < 3600
-                ? `${Math.floor(diffSec / 60)}m ${diffSec % 60}s`
-                : '> 1h';
+        const realSec = Math.max(p.maxElapsedSec || 0, diffSec);
+
+        let durationLabel = 'Sin 2da señal';
+        if (p.hasSecondSignal) {
+          durationLabel =
+            realSec < 3
+              ? `${realSec}s`
+              : realSec < 60
+                ? `${realSec}s`
+                : realSec < 3600
+                  ? `${Math.floor(realSec / 60)}m ${realSec % 60}s`
+                  : '> 1h';
+        } else if (p.initialVisibility === 'hidden' || p.initialVisibility === 'prerender') {
+          durationLabel = 'Precarga oculta';
+        }
+
+        let statusLabel = '❓ Sin 2da señal';
+        let statusClass = 'bg-zinc-900 text-zinc-400 border-zinc-800';
+        if (p.jsErrorsList.length > 0) {
+          statusLabel = '⚠️ Error técnico';
+          statusClass = 'bg-red-500/20 text-red-300 border-red-500/40';
+        } else if (p.clicksList.length > 0 || p.pageviewCount > 1) {
+          statusLabel = '⚡ Interactuando';
+          statusClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+        } else if (p.maxScroll >= 10 || realSec >= 10) {
+          statusLabel = '👀 Leyendo';
+          statusClass = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+        } else if (p.heroVisible || p.ctaVisible || realSec >= 3) {
+          statusLabel = '✅ Vio portada';
+          statusClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+        } else if (p.initialVisibility === 'hidden' || p.initialVisibility === 'prerender') {
+          statusLabel = '🤖 Precarga / Oculta';
+          statusClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
+        }
+
         return {
           ...p,
           visitCount: Math.max(p.sessionIds.size, 1),
           isOnline: lastMs >= fiveMinAgo,
           durationLabel,
+          statusLabel,
+          statusClass,
         };
       })
       .slice(0, 30);
@@ -1310,6 +1361,9 @@ export default function AdminDashboard() {
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className={`px-2 py-0.5 rounded-md border text-[9.5px] font-bold ${sourceBadgeStyle}`}>
                               {sess.source}{sess.campaign ? ` · ${sess.campaign}` : ''}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-md border text-[9.5px] font-bold ${sess.statusClass}`}>
+                              {sess.statusLabel}
                             </span>
                             <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-bold ${
                               sess.visitCount > 1

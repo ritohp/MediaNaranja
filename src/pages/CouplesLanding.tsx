@@ -134,14 +134,14 @@ export default function CouplesLanding() {
       {/* HERO CINEMATOGRÁFICO NAVIDEÑO + MOCKUP INTERACTIVO EN VIVO   */}
       {/* ============================================================ */}
       <section
-        className="relative pt-14 sm:pt-20 pb-14 sm:pb-24 px-4 sm:px-6 z-10"
+        className="relative pt-6 sm:pt-20 pb-14 sm:pb-24 px-4 sm:px-6 z-10"
         style={{
           backgroundImage:
             'radial-gradient(ellipse 85% 45% at 50% 0%, rgba(245,158,11,0.22), transparent 65%), radial-gradient(circle at 15% 40%, rgba(225,29,72,0.25), transparent 55%), radial-gradient(circle at 85% 70%, rgba(6,95,70,0.2), transparent 55%), linear-gradient(180deg, #22050c 0%, #100509 55%, #0b0407 100%)',
         }}
       >
         {/* Guirnalda de luces navideñas cálidas */}
-        <div aria-hidden="true" className="max-w-4xl mx-auto flex items-center justify-around mb-6 sm:mb-8">
+        <div aria-hidden="true" className="max-w-4xl mx-auto flex items-center justify-around mb-3 sm:mb-8">
           {Array.from({ length: 12 }).map((_, i) => {
             const colors = [
               'bg-amber-300 shadow-[0_0_12px_3px_rgba(252,211,77,0.85)]',
@@ -161,21 +161,24 @@ export default function CouplesLanding() {
           })}
         </div>
 
-        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* COLUMNA IZQUIERDA: GANCHO EMOCIONAL + CTA */}
-          <div className="lg:col-span-6 space-y-5 sm:space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-red-950/90 via-amber-950/70 to-red-950/90 text-amber-200 rounded-full border border-amber-400/50 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] shadow-lg">
+          <div className="lg:col-span-6 space-y-3.5 sm:space-y-6 text-center lg:text-left">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-gradient-to-r from-red-950/90 via-amber-950/70 to-red-950/90 text-amber-200 rounded-full border border-amber-400/50 text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] shadow-lg">
               <span>🎄</span> Especial de Navidad 2026 • Edición Parejas
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-playfair font-bold leading-[1.08] text-white tracking-tight">
+            <h1
+              data-observe="hero"
+              className="text-[29px] sm:text-5xl lg:text-[54px] font-playfair font-bold leading-[1.08] text-white tracking-tight"
+            >
               Esta Navidad, regálale{' '}
               <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-400 to-red-500">
                 su propia canción y su Netflix de Amor.
               </span>
             </h1>
 
-            <p className="text-sm sm:text-base lg:text-lg text-zinc-300 leading-relaxed max-w-xl mx-auto lg:mx-0">
+            <p className="text-[13px] sm:text-base lg:text-lg text-zinc-300 leading-snug sm:leading-relaxed max-w-xl mx-auto lg:mx-0">
               Imagina su cara al escanear tu lámina navideña, abrir un{' '}
               <strong className="text-amber-200">sobre con sello de cera</strong>, escuchar una{' '}
               <strong className="text-white">canción inédita cantando cómo se conocieron</strong>, ver sus fotos, oír tu nota de voz y rascar{' '}
@@ -183,16 +186,18 @@ export default function CouplesLanding() {
             </p>
 
             {/* VISUAL DEL REGALO FÍSICO + EXPERIENCIA EN EL CELULAR */}
-            <div className="max-w-xs sm:max-w-md mx-auto lg:mx-0">
+            <div className="max-w-[290px] sm:max-w-md mx-auto lg:mx-0">
               <div className="relative rounded-3xl overflow-hidden border-2 border-amber-400/50 shadow-[0_22px_55px_-12px_rgba(245,158,11,0.35)] bg-zinc-950">
                 <img
                   src="/loveflix-navidad-hero.jpg"
                   alt="Lámina navideña Loveflix enmarcada y experiencia interactiva en el celular al escanear el código QR"
-                  className="w-full h-auto max-h-[290px] sm:max-h-[420px] object-cover object-center"
+                  className="w-full h-auto max-h-[210px] sm:max-h-[420px] object-cover object-center"
                   loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 py-2.5 text-left">
-                  <p className="text-[11px] sm:text-xs font-bold text-amber-200 drop-shadow">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 py-2 text-left">
+                  <p className="text-[10.5px] sm:text-xs font-bold text-amber-200 drop-shadow">
                     ✨ Lámina PDF lista para imprimir + experiencia Loveflix en su celular
                   </p>
                 </div>
@@ -200,11 +205,12 @@ export default function CouplesLanding() {
             </div>
 
             {/* CTA PRINCIPAL */}
-            <div className="space-y-3 pt-1">
+            <div className="space-y-2.5 pt-0.5">
               <button
                 onClick={handleStart}
                 data-track="CTA Hero: Crear canción gratis"
-                className="w-full sm:w-auto px-8 sm:px-10 py-4.5 sm:py-5 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white rounded-2xl font-black text-sm sm:text-base uppercase tracking-[0.14em] shadow-[0_18px_45px_-10px_rgba(225,29,72,0.7)] hover:brightness-110 transition-all flex items-center justify-center gap-3 mx-auto lg:mx-0 active:scale-95 cursor-pointer"
+                data-observe="cta"
+                className="w-full sm:w-auto px-7 sm:px-10 py-4 sm:py-5 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white rounded-2xl font-black text-sm sm:text-base uppercase tracking-[0.14em] shadow-[0_18px_45px_-10px_rgba(225,29,72,0.7)] hover:brightness-110 transition-all flex items-center justify-center gap-3 mx-auto lg:mx-0 active:scale-95 cursor-pointer"
               >
                 <Sparkles size={19} />
                 <span>Crear nuestra canción gratis</span>
@@ -511,6 +517,8 @@ export default function CouplesLanding() {
                   <img
                     src="/loveflix-cuadro-impreso.jpg"
                     alt="Cuadro Loveflix impreso y enmarcado con código QR"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   />
                 </div>
@@ -530,6 +538,8 @@ export default function CouplesLanding() {
                   <img
                     src="/loveflix-entrega-pareja.jpg"
                     alt="Pareja entregando su cuadro personalizado Loveflix en Navidad"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   />
                 </div>
