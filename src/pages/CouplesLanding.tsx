@@ -803,32 +803,6 @@ export default function CouplesLanding() {
           </div>
         </div>
       </section>
-      {/* BARRA FLOTANTE INFERIOR EN MÓVIL (CTR TIKTOK / META ADS) */}
-      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#120408]/95 backdrop-blur-lg border-t border-amber-400/30 px-3 py-2.5 flex items-center gap-2 shadow-[0_-10px_30px_rgba(0,0,0,0.75)]">
-        <button
-          type="button"
-          onClick={toggleDemoAudio}
-          data-track="Sticky Bar: Escuchar Demo"
-          className={`px-3.5 py-3 rounded-xl font-black text-[11px] uppercase flex items-center gap-1.5 shrink-0 border transition active:scale-95 cursor-pointer ${
-            isPlayingDemo
-              ? 'bg-amber-400 text-red-950 border-amber-300'
-              : 'bg-zinc-900 text-amber-200 border-amber-400/40'
-          }`}
-        >
-          {isPlayingDemo ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
-          <span>{isPlayingDemo ? 'Pausa' : 'Oír'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleStart}
-          data-track="Sticky Bar: Crear Canción Gratis"
-          className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg active:scale-95 transition cursor-pointer"
-        >
-          <Sparkles size={14} />
-          <span>Crear Canción Gratis</span>
-          <ArrowRight size={14} />
-        </button>
-      </div>
     </div>
   );
 }
