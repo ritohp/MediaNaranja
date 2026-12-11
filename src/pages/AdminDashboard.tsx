@@ -400,10 +400,14 @@ export default function AdminDashboard() {
           email: knownEmail,
           device: `${r.device_type || ''} · ${r.os || ''}`.trim(),
           lastAt: r.created_at,
+          firstAt: r.created_at,
           source: 'Directo',
           campaign: null as string | null,
           sessionIds: new Set<string>(),
           maxScroll: 0,
+          pageviewCount: 0,
+          clicksList: [] as string[],
+          jsErrorsList: [] as string[],
           events: [],
         });
       }
@@ -411,6 +415,9 @@ export default function AdminDashboard() {
       const person = personMap.get(personKey);
       if (!person.email && knownEmail) person.email = knownEmail;
       if (r.session_id) person.sessionIds.add(r.session_id);
+      if (r.created_at && new Date(r.created_at).getTime() < new Date(person.firstAt).getTime()) {
+        person.firstAt = r.created_at;
+      }
 
       // Prefer non-Direct source if detected on any event of this visitor
       const evSource = detectTrafficSource(r.path, r.referrer);
@@ -429,6 +436,15 @@ export default function AdminDashboard() {
         const d = Number(r.event_details?.depth || 0);
         if (d > person.maxScroll) person.maxScroll = d;
       } else {
+        if (r.event_type === 'pageview') {
+          person.pageviewCount += 1;
+        } else if (r.event_type === 'click') {
+          const lbl = String(r.event_details?.text || 'Botón').trim().slice(0, 36);
+          if (lbl) person.clicksList.push(lbl);
+        } else if (r.event_type === 'js_error') {
+          const msg = String(r.event_details?.message || 'Error JS').slice(0, 90);
+          person.jsErrorsList.push(msg);
+        }
         person.events.push({
           type: r.event_type,
           path: (r.path || '').split('?')[0],
@@ -442,10 +458,21 @@ export default function AdminDashboard() {
     const recentSessions = Array.from(personMap.values())
       .map((p) => {
         const lastMs = p.lastAt ? new Date(p.lastAt).getTime() : 0;
+        const firstMs = p.firstAt ? new Date(p.firstAt).getTime() : lastMs;
+        const diffSec = Math.max(0, Math.round((lastMs - firstMs) / 1000));
+        const durationLabel =
+          diffSec < 5
+            ? '< 5s'
+            : diffSec < 60
+              ? `${diffSec}s`
+              : diffSec < 3600
+                ? `${Math.floor(diffSec / 60)}m ${diffSec % 60}s`
+                : '> 1h';
         return {
           ...p,
           visitCount: Math.max(p.sessionIds.size, 1),
           isOnline: lastMs >= fiveMinAgo,
+          durationLabel,
         };
       })
       .slice(0, 30);
@@ -1302,13 +1329,47 @@ export default function AdminDashboard() {
                         <span className="text-[10px] text-zinc-500 shrink-0">{sess.device}</span>
                       </div>
 
+                      {/* Mediciones individuales del visitante: Scroll, Clics, Tiempo y Vistas */}
+                      <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-lg p-2.5 space-y-2">
+                        <div className="grid grid-cols-3 gap-2 text-[10px]">
+                          <div>
+                            <span className="text-zinc-500 block font-bold uppercase text-[9px]">📜 Lectura</span>
+                            <span className={`font-black ${sess.maxScroll >= 50 ? 'text-emerald-300' : sess.maxScroll > 0 ? 'text-cyan-300' : 'text-zinc-400'}`}>
+                              {sess.maxScroll > 0 ? `${sess.maxScroll}% bajado` : '0% (Portada)'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-zinc-500 block font-bold uppercase text-[9px]">👆 Clics</span>
+                            <span className={`font-black ${sess.clicksList.length > 0 ? 'text-naranja-300' : 'text-zinc-400'}`}>
+                              {sess.clicksList.length} {sess.clicksList.length === 1 ? 'clic' : 'clics'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-zinc-500 block font-bold uppercase text-[9px]">⏱️ Actividad</span>
+                            <span className="font-black text-zinc-200">
+                              {sess.durationLabel} · {sess.pageviewCount} {sess.pageviewCount === 1 ? 'vista' : 'vistas'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Barra visual de profundidad de lectura individual */}
+                        <div className="w-full h-1.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              sess.maxScroll >= 75
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-300'
+                                : sess.maxScroll >= 25
+                                  ? 'bg-gradient-to-r from-cyan-500 to-sky-300'
+                                  : 'bg-zinc-700'
+                            }`}
+                            style={{ width: `${Math.max(sess.maxScroll, 4)}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Ruta y Clics Exactos del Visitante */}
                       <div className="flex flex-wrap gap-1.5">
-                        {sess.maxScroll > 0 && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                            📜 Bajó {sess.maxScroll}%
-                          </span>
-                        )}
-                        {sess.events.slice(0, 8).reverse().map((ev: any, idx: number) => (
+                        {sess.events.slice(0, 10).reverse().map((ev: any, idx: number) => (
                           <span
                             key={idx}
                             className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
@@ -1320,9 +1381,9 @@ export default function AdminDashboard() {
                             }`}
                           >
                             {ev.type === 'click'
-                              ? `👆 ${ev.text?.slice(0, 22)}`
+                              ? `👆 ${ev.text?.slice(0, 32)}`
                               : ev.type === 'js_error'
-                                ? `⚠️ Error JS`
+                                ? `⚠️ ${ev.text?.slice(0, 32) || 'Error JS'}`
                                 : ev.path}
                           </span>
                         ))}
