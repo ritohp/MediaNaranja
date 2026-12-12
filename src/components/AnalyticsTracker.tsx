@@ -107,6 +107,7 @@ const sendKeepaliveAnalytics = (payload: Record<string, any>) => {
 };
 
 let hasTrackedInitialMetaPageView = false;
+let hasTrackedInitialTikTokPageView = false;
 
 export default function AnalyticsTracker() {
   const location = useLocation();
@@ -193,8 +194,21 @@ export default function AnalyticsTracker() {
           hasTrackedInitialMetaPageView = true;
         }
       }
-      if (TIKTOK_PIXEL_ID && window.ttq) {
-        window.ttq.page();
+      if (window.ttq) {
+        if (hasTrackedInitialTikTokPageView) {
+          window.ttq.page();
+        } else {
+          hasTrackedInitialTikTokPageView = true;
+        }
+        if (location.pathname.startsWith('/crear-cancion')) {
+          window.ttq.track('ViewContent', {
+            content_type: 'product',
+            content_id: 'crear-cancion',
+            content_name: 'Personalizador Cancion Media Naranja',
+            value: 399,
+            currency: 'MXN',
+          });
+        }
       }
     } catch {}
 
@@ -279,6 +293,17 @@ export default function AnalyticsTracker() {
                     name,
                     elapsed_ms: Date.now() - mountedAt,
                   });
+                  if (name === 'hero_visible' && window.ttq) {
+                    try {
+                      window.ttq.track('ViewContent', {
+                        content_type: 'product',
+                        content_id: 'parejas-loveflix',
+                        content_name: 'Loveflix Navidad Parejas',
+                        value: 399,
+                        currency: 'MXN',
+                      });
+                    } catch {}
+                  }
                 }
               }
             });
