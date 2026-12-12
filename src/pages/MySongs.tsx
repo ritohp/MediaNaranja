@@ -186,7 +186,10 @@ export default function MySongs() {
               sessionStorage.removeItem('mn_pending_checkout');
 
               if (window.fbq) window.fbq('track', 'Purchase', { value: 399.00, currency: 'MXN' });
-              if (window.ttq) window.ttq.track('CompletePayment', { value: 399.00, currency: 'MXN' });
+              if (window.ttq) {
+                window.ttq.track('Purchase', { content_type: 'product', content_id: 'loveflix-navidad', value: 399.00, currency: 'MXN' });
+                window.ttq.track('CompletePayment', { content_type: 'product', content_id: 'loveflix-navidad', value: 399.00, currency: 'MXN' });
+              }
 
               setTimeout(() => {
                 window.location.href = `/escuchar/${mem.id}`;
@@ -212,7 +215,10 @@ export default function MySongs() {
               sessionStorage.removeItem('mn_pending_checkout');
 
               if (window.fbq) window.fbq('track', 'Purchase', { value: 249.00, currency: 'MXN' });
-              if (window.ttq) window.ttq.track('CompletePayment', { value: 249.00, currency: 'MXN' });
+              if (window.ttq) {
+                window.ttq.track('Purchase', { content_type: 'product', content_id: 'cancion-personalizada', value: 249.00, currency: 'MXN' });
+                window.ttq.track('CompletePayment', { content_type: 'product', content_id: 'cancion-personalizada', value: 249.00, currency: 'MXN' });
+              }
 
               // Si tiene un recuerdo asociado a esta canción, llevarlo a la experiencia Loveflix
               const { data: assocMem } = await supabase

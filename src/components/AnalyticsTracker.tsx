@@ -367,10 +367,39 @@ export default function AnalyticsTracker() {
           if (window.ttq) window.ttq.track('CompleteRegistration');
         } else if (lowerText.includes('desbloquear') || lowerText.includes('comprar') || lowerText.includes('pagar')) {
           if (window.fbq) window.fbq('track', 'AddPaymentInfo');
-          if (window.ttq) window.ttq.track('AddPaymentInfo');
+          if (window.ttq) {
+            window.ttq.track('AddToCart', {
+              content_type: 'product',
+              content_id: 'loveflix-paquete',
+              content_name: text,
+              value: 399,
+              currency: 'MXN',
+            });
+            window.ttq.track('AddPaymentInfo', {
+              content_type: 'product',
+              value: 399,
+              currency: 'MXN',
+            });
+          }
+        } else if (lowerText.includes('crear') || lowerText.includes('empezar')) {
+          if (window.ttq) {
+            window.ttq.track('AddToCart', {
+              content_type: 'product',
+              content_id: 'crear-cancion',
+              content_name: text,
+              value: 399,
+              currency: 'MXN',
+            });
+          }
         } else if (lowerText.includes('continuar') || lowerText.includes('siguiente') || lowerText.includes('generar') || lowerText.includes('componer')) {
           if (window.fbq) window.fbq('track', 'InitiateCheckout');
-          if (window.ttq) window.ttq.track('InitiateCheckout');
+          if (window.ttq) {
+            window.ttq.track('InitiateCheckout', {
+              content_type: 'product',
+              value: 399,
+              currency: 'MXN',
+            });
+          }
         }
       } catch {}
     };
