@@ -31,11 +31,13 @@ import {
   Flame,
   Smartphone,
   Globe,
+  Wand2,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getSongMasterUrl } from '../services/music';
+import AdminStudioPro from '../components/AdminStudioPro';
 
-type TabKey = 'inicio' | 'trafico' | 'liberar' | 'usuarios' | 'loveflix' | 'sistema';
+type TabKey = 'inicio' | 'estudio' | 'trafico' | 'liberar' | 'usuarios' | 'loveflix' | 'sistema';
 
 interface UnlockTarget {
   songId: string | null;
@@ -797,6 +799,7 @@ export default function AdminDashboard() {
             <div className="space-y-1.5 flex-1">
               {([
                 { id: 'inicio', label: 'Inicio & Radar KPIs', icon: Activity },
+                { id: 'estudio', label: 'Estudio Pro (Canción & Loveflix)', icon: Wand2 },
                 { id: 'trafico', label: 'Tráfico y Mapa de Calor', icon: Flame },
                 { id: 'liberar', label: 'Liberar / Cobros Locales', icon: Unlock },
                 { id: 'usuarios', label: `Usuarios (${profiles.length})`, icon: Users },
@@ -876,6 +879,7 @@ export default function AdminDashboard() {
         <div className="flex max-w-5xl mx-auto mt-3 gap-2 overflow-x-auto pb-1">
           {([
             { id: 'inicio', label: 'Inicio', icon: Activity },
+            { id: 'estudio', label: 'Estudio Pro', icon: Wand2 },
             { id: 'trafico', label: 'Tráfico / Calor', icon: Flame },
             { id: 'liberar', label: 'Liberar / Local', icon: Unlock },
             { id: 'usuarios', label: `Usuarios (${profiles.length})`, icon: Users },
@@ -918,6 +922,16 @@ export default function AdminDashboard() {
 
       {/* Contenido Principal */}
       <main className="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+        {/* ================= TAB ESTUDIO PRO (MANUAL KIE.AI + LOVEFLIX) ================= */}
+        {activeTab === 'estudio' && (
+          <AdminStudioPro
+            songs={songs}
+            memories={memories}
+            onRefresh={() => fetchAll(true)}
+            onToast={showToast}
+          />
+        )}
+
         {/* ================= TAB 1: INICIO ================= */}
         {activeTab === 'inicio' && (
           <div className="space-y-5">
