@@ -85,6 +85,7 @@ export default function AdminStudioPro({
   const [lfAuthor, setLfAuthor] = useState('');
   const [lfRecipient, setLfRecipient] = useState('');
   const [lfSynopsis, setLfSynopsis] = useState('');
+  const [lfLyrics, setLfLyrics] = useState('');
 
   const [lfMainPhotoUrl, setLfMainPhotoUrl] = useState('');
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -434,6 +435,7 @@ export default function AdminStudioPro({
         p_custom_song_title: lfCustomSongTitle.trim() || lfNames.trim(),
         p_target_email: lfTargetEmail.trim() || null,
         p_is_public: lfIsPublic,
+        p_custom_lyrics: lfLyrics.trim(),
       });
 
       if (error) throw error;
@@ -890,7 +892,14 @@ export default function AdminStudioPro({
               {lfAudioMode === 'existing' ? (
                 <select
                   value={lfSongId}
-                  onChange={(e) => setLfSongId(e.target.value)}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setLfSongId(id);
+                    const found = completedSongs.find((s) => s.id === id);
+                    if (found?.lyrics && !lfLyrics.trim()) {
+                      setLfLyrics(found.lyrics);
+                    }
+                  }}
                   className="w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white outline-none"
                 >
                   <option value="">-- Selecciona una canción --</option>
@@ -990,6 +999,19 @@ export default function AdminStudioPro({
                 placeholder="Sinopsis romántica de su historia..."
                 className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-600 outline-none"
               />
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  Letra de la canción (se mostrará dentro del Loveflix)
+                </label>
+                <textarea
+                  rows={6}
+                  value={lfLyrics}
+                  onChange={(e) => setLfLyrics(e.target.value)}
+                  placeholder="Pega aquí la letra completa de la canción para que la pareja pueda leerla mientras la escucha..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:border-rose-500 outline-none leading-relaxed"
+                />
+              </div>
             </div>
 
             {/* 3. Fotos (Portada + Galería) */}
