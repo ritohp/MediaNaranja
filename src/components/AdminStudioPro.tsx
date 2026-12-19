@@ -111,6 +111,46 @@ export default function AdminStudioPro({
   } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Modal rápido exclusivo Admin: Editar letra de cualquier canción o Loveflix existente
+  const [editingLyricsTarget, setEditingLyricsTarget] = useState<{
+    songId: string;
+    label: string;
+    lyrics: string;
+  } | null>(null);
+  const [savingLyrics, setSavingLyrics] = useState(false);
+
+  const openLyricsEditor = (songId: string | null | undefined, label: string) => {
+    if (!songId) {
+      onToast('Este Loveflix no tiene una canción vinculada todavía.');
+      return;
+    }
+    const foundSong = songs.find((s) => s.id === songId);
+    setEditingLyricsTarget({
+      songId,
+      label,
+      lyrics: foundSong?.lyrics || '',
+    });
+  };
+
+  const handleSaveEditedLyrics = async () => {
+    if (!editingLyricsTarget) return;
+    setSavingLyrics(true);
+    try {
+      const { error } = await supabase.rpc('admin_update_song_lyrics', {
+        p_song_id: editingLyricsTarget.songId,
+        p_lyrics: editingLyricsTarget.lyrics,
+      });
+      if (error) throw error;
+      onToast('✅ Letra actualizada y visible en el Loveflix');
+      setEditingLyricsTarget(null);
+      await onRefresh();
+    } catch (e: any) {
+      onToast(`Error guardando letra: ${e?.message || 'intenta de nuevo'}`);
+    } finally {
+      setSavingLyrics(false);
+    }
+  };
+
   const pollTimerRef = useRef<number | null>(null);
 
   // Helper: subir archivo al bucket `memories` bajo carpeta privada del admin
@@ -820,6 +860,13 @@ export default function AdminStudioPro({
                     )}
                     <button
                       type="button"
+                      onClick={() => openLyricsEditor(s.id, s.title || 'Canción')}
+                      className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/30 text-sky-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      📝 Letra
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setLfAudioMode('existing');
                         setLfSongId(s.id);
@@ -1291,6 +1338,13 @@ export default function AdminStudioPro({
                       >
                         <FileDown size={11} /> PDF / Editar
                       </a>
+                      <button
+                        type="button"
+                        onClick={() => openLyricsEditor(m.song_id, m.names || 'Loveflix')}
+                        className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/30 text-sky-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        📝 Letra
+                      </button>
                       <a
                         href={`https://wa.me/?text=${encodeURIComponent(`🎄✨ ¡Mira tu Loveflix de ${m.names}!\n${publicUrl}`)}`}
                         target="_blank"
@@ -1303,6 +1357,58 @@ export default function AdminStudioPro({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Rápido Exclusivo Admin: Editar / Pegar Letra */}
+      {editingLyricsTarget && (
+        <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-700 rounded-2xl p-4 space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-sky-400">
+                  📝 Editar Letra (Solo Admin)
+                </p>
+                <h3 className="text-sm font-black text-white truncate">{editingLyricsTarget.label}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingLyricsTarget(null)}
+                className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <textarea
+              rows={10}
+              value={editingLyricsTarget.lyrics}
+              onChange={(e) =>
+                setEditingLyricsTarget((prev) => (prev ? { ...prev, lyrics: e.target.value } : null))
+              }
+              placeholder="Pega aquí la letra completa que aparecerá dentro del Loveflix..."
+              className="w-full px-3.5 py-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:border-sky-500 outline-none leading-relaxed"
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingLyricsTarget(null)}
+                className="py-3 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={savingLyrics}
+                onClick={handleSaveEditedLyrics}
+                className="py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-black text-xs font-black flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                {savingLyrics ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                <span>Guardar Letra</span>
+              </button>
             </div>
           </div>
         </div>
