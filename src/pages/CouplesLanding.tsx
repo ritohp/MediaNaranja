@@ -178,20 +178,19 @@ export default function CouplesLanding() {
               </span>
             </h1>
 
-            <p className="text-[13px] sm:text-base lg:text-lg text-zinc-300 leading-snug sm:leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Imagina su cara al escanear tu lámina navideña, abrir un{' '}
-              <strong className="text-amber-200">sobre con sello de cera</strong>, escuchar una{' '}
-              <strong className="text-white">canción inédita cantando cómo se conocieron</strong>, ver sus fotos, oír tu nota de voz y rascar{' '}
-              <strong className="text-amber-200">3 vales de promesas para su 2027</strong>.
+            <p className="text-[12.5px] sm:text-base lg:text-lg text-zinc-300 leading-snug sm:leading-relaxed max-w-xl mx-auto lg:mx-0">
+              Un regalo inolvidable:{' '}
+              <strong className="text-white">canción inédita con su historia</strong> +{' '}
+              <strong className="text-amber-200">sobre con sello de cera, fotos, nota de voz y 3 vales</strong> en su celular y lámina PDF con QR.
             </p>
 
             {/* VISUAL DEL REGALO FÍSICO + EXPERIENCIA EN EL CELULAR */}
-            <div className="max-w-[290px] sm:max-w-md mx-auto lg:mx-0">
+            <div className="max-w-[270px] sm:max-w-md mx-auto lg:mx-0">
               <div className="relative rounded-3xl overflow-hidden border-2 border-amber-400/50 shadow-[0_22px_55px_-12px_rgba(245,158,11,0.35)] bg-zinc-950">
                 <img
                   src="/loveflix-navidad-hero.jpg"
                   alt="Lámina navideña Loveflix enmarcada y experiencia interactiva en el celular al escanear el código QR"
-                  className="w-full h-auto max-h-[210px] sm:max-h-[420px] object-cover object-center"
+                  className="w-full h-auto max-h-[190px] sm:max-h-[420px] object-cover object-center"
                   loading="eager"
                   fetchPriority="high"
                   decoding="async"
@@ -204,25 +203,40 @@ export default function CouplesLanding() {
               </div>
             </div>
 
-            {/* CTA PRINCIPAL */}
-            <div className="space-y-2.5 pt-0.5">
+            {/* JERARQUÍA DUAL DE CTAs (PRINCIPAL + VER DEMO REAL EN VIVO) */}
+            <div className="space-y-2.5 pt-0.5 max-w-md mx-auto lg:mx-0">
               <button
                 onClick={handleStart}
                 data-track="CTA Hero: Crear canción gratis"
                 data-observe="cta"
-                className="w-full sm:w-auto px-7 sm:px-10 py-4 sm:py-5 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white rounded-2xl font-black text-sm sm:text-base uppercase tracking-[0.14em] shadow-[0_18px_45px_-10px_rgba(225,29,72,0.7)] hover:brightness-110 transition-all flex items-center justify-center gap-3 mx-auto lg:mx-0 active:scale-95 cursor-pointer"
+                className="w-full px-7 sm:px-10 py-4 sm:py-5 bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white rounded-2xl font-black text-sm sm:text-base uppercase tracking-[0.12em] shadow-[0_18px_45px_-10px_rgba(225,29,72,0.7)] hover:brightness-110 transition-all flex flex-col items-center justify-center gap-0.5 active:scale-95 cursor-pointer"
               >
-                <Sparkles size={19} />
-                <span>Crear nuestra canción gratis</span>
-                <ArrowRight size={19} />
+                <span className="flex items-center justify-center gap-2.5">
+                  <Sparkles size={18} />
+                  <span>Crear nuestra canción gratis</span>
+                  <ArrowRight size={18} />
+                </span>
+                <span className="text-[10px] font-bold tracking-wider text-amber-100/95 normal-case">
+                  ✓ Sin tarjeta · Escúchala en 3 minutos
+                </span>
               </button>
 
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1.5 text-[11px] font-semibold text-zinc-400">
+              <button
+                type="button"
+                onClick={() => navigate('/escuchar/c418e761-ecb0-4055-9bbe-7f1471847b09?preview_demo=1')}
+                data-track="CTA Hero: Ver Demo Real Sofía y Andrés"
+                className="w-full px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-amber-300/45 text-amber-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 backdrop-blur-sm transition active:scale-95 cursor-pointer"
+              >
+                <Play size={15} fill="currentColor" className="text-amber-300" />
+                <span>Ver ejemplo real en vivo (Sofía & Andrés)</span>
+              </button>
+
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-[11px] font-semibold text-zinc-400">
                 <span className="flex items-center gap-1.5 text-emerald-400">
-                  <CheckCircle2 size={14} /> Escúchala gratis antes de pagar
+                  <CheckCircle2 size={13} /> Sin tarjeta ni compromisos
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-amber-400" /> Listo en 3 minutos (sin envíos)
+                  <CheckCircle2 size={13} className="text-amber-400" /> Entrega inmediata (sin envíos)
                 </span>
               </div>
             </div>

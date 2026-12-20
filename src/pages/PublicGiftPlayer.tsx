@@ -20,6 +20,7 @@ export default function PublicGiftPlayer() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const isExplicitDemo = searchParams.get('demo') === 'true';
+  const isShowcaseDemo = searchParams.get('preview_demo') === '1';
 
   const [memory, setMemory] = useState<any>(null);
   const [song, setSong] = useState<any>(null);
@@ -744,6 +745,25 @@ export default function PublicGiftPlayer() {
           : undefined
       }
     >
+      {/* Franja discreta de retorno SOLO cuando el visitante entra al ejemplo real desde /parejas */}
+      {isShowcaseDemo && (
+        <div className="fixed top-0 inset-x-0 z-[95] bg-[#140509]/95 backdrop-blur-md border-b border-amber-400/35 px-3 py-2 flex items-center justify-between gap-2 shadow-xl">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs">👀</span>
+            <span className="text-[11px] font-bold text-amber-200 truncate">
+              Ejemplo real · Así verá su regalo
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/crear-cancion?category=pareja')}
+            data-track="Demo Bar: Crear el mío gratis"
+            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-red-600 text-white text-[11px] font-black uppercase tracking-wider shrink-0 shadow-md active:scale-95 transition cursor-pointer"
+          >
+            ✨ Crear el mío gratis →
+          </button>
+        </div>
+      )}
       {/* Tipografías y animaciones */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&display=swap');
