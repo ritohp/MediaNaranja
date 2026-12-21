@@ -94,49 +94,39 @@ export default function PublicGiftPlayer() {
   const loadGiftData = async (memoryId: string) => {
     try {
       setLoading(true);
-      const { data: rpcRows, error: rpcErr } = await supabase
-        .rpc('get_public_memory', { p_memory_id: memoryId });
+      const [memRes, songRes] = await Promise.all([
+        supabase.rpc('get_public_memory', { p_memory_id: memoryId }),
+        supabase.rpc('get_public_memory_song', { p_memory_id: memoryId }),
+      ]);
 
-      if (rpcErr) throw rpcErr;
-      const memData = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      if (memRes.error) throw memRes.error;
+      const memData = Array.isArray(memRes.data) ? memRes.data[0] : memRes.data;
       if (!memData) {
         setMemory(null);
         return;
       }
-      if (memData) {
-        setMemory(memData);
-        if (Array.isArray(memData.vouchers) && memData.vouchers.length > 0) {
-          setVouchers(memData.vouchers);
-        } else {
-          setVouchers(createDefaultVouchers());
-        }
-        if (memData.shipping_address) {
-          try {
-            const parsed = typeof memData.shipping_address === 'string'
-              ? JSON.parse(memData.shipping_address)
-              : memData.shipping_address;
-            setShippingAddress(prev => ({ ...prev, ...parsed }));
-          } catch (e) {
-            console.warn("Could not parse shipping address:", e);
-          }
-        }
-        if (memData.phone) setPhone(memData.phone);
-        if (memData.product_type) setSelectedProduct(memData.product_type);
 
-        // Auto-sincronizar en base de datos si el creador es el administrador para pruebas reales entre dispositivos
-        if (currentUser?.email === 'ritohp@gmail.com' && memData.status !== 'paid') {
-          await supabase.from('memories').update({ status: 'paid' }).eq('id', memData.id);
-          memData.status = 'paid';
-          if (memData.song_id) {
-            await supabase.from('mn_songs').update({ is_paid: true }).eq('id', memData.song_id);
-          }
+      setMemory(memData);
+      if (Array.isArray(memData.vouchers) && memData.vouchers.length > 0) {
+        setVouchers(memData.vouchers);
+      } else {
+        setVouchers(createDefaultVouchers());
+      }
+      if (memData.shipping_address) {
+        try {
+          const parsed = typeof memData.shipping_address === 'string'
+            ? JSON.parse(memData.shipping_address)
+            : memData.shipping_address;
+          setShippingAddress(prev => ({ ...prev, ...parsed }));
+        } catch (e) {
+          console.warn("Could not parse shipping address:", e);
         }
       }
+      if (memData.phone) setPhone(memData.phone);
+      if (memData.product_type) setSelectedProduct(memData.product_type);
 
-      if (memData?.song_id) {
-        const { data: songRows } = await supabase
-          .rpc('get_public_memory_song', { p_memory_id: memoryId });
-        const rpcSong = Array.isArray(songRows) ? songRows[0] : songRows;
+      if (memData?.song_id && songRes.data) {
+        const rpcSong = Array.isArray(songRes.data) ? songRes.data[0] : songRes.data;
         if (rpcSong) {
           setSong({
             ...rpcSong,
@@ -147,6 +137,15 @@ export default function PublicGiftPlayer() {
                 : null,
             },
           });
+        }
+      }
+
+      // Auto-sincronizar en segundo plano si el creador es admin
+      if (currentUser?.email === 'ritohp@gmail.com' && memData.status !== 'paid') {
+        supabase.from('memories').update({ status: 'paid' }).eq('id', memData.id).then(() => {}, () => {});
+        memData.status = 'paid';
+        if (memData.song_id) {
+          supabase.from('mn_songs').update({ is_paid: true }).eq('id', memData.song_id).then(() => {}, () => {});
         }
       }
     } catch (err) {
@@ -178,8 +177,8 @@ export default function PublicGiftPlayer() {
   const theme: LoveflixTheme = memory?.theme === 'christmas' ? 'christmas' : 'classic';
   const isChristmas = theme === 'christmas';
 
-  // Audio URL con fallback automático a la muestra romántica si el enlace temporal expiró (404/401)
-  const [songAudioUrl, setSongAudioUrl] = useState<string>('/audio/love_song_sample.mp3');
+  // Iniciar vacío para no descargar el fallback de 8.7MB antes de resolver la canción real
+  const [songAudioUrl, setSongAudioUrl] = useState<string>('');
   const voiceAudioUrl = memory?.voice_note_url || '';
 
   useEffect(() => {

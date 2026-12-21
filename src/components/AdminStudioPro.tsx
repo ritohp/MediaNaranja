@@ -153,16 +153,54 @@ export default function AdminStudioPro({
 
   const pollTimerRef = useRef<number | null>(null);
 
+  // Helper: comprimir imágenes pesadas a JPEG ligero antes de subir (evita PNGs de 3MB en móvil)
+  const compressImageIfNeeded = async (file: File, maxWidth = 1080): Promise<File> => {
+    if (!file.type.startsWith('image/')) return file;
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const ratio = Math.min(1, maxWidth / img.width);
+        const w = Math.round(img.width * ratio);
+        const h = Math.round(img.height * ratio);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(file);
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size >= file.size) return resolve(file);
+            const name = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
+            resolve(new File([blob], name, { type: 'image/jpeg' }));
+          },
+          'image/jpeg',
+          0.82
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+  };
+
   // Helper: subir archivo al bucket `memories` bajo carpeta privada del admin
   const uploadToMemoriesBucket = async (file: File, folder: string): Promise<string> => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('Sesión expirada');
-    const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const processedFile = file.type.startsWith('image/')
+      ? await compressImageIfNeeded(file, folder === 'cover' ? 1080 : 900)
+      : file;
+    const ext = (processedFile.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
     const filePath = `${user.id}/studio/${folder}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
     const { error } = await supabase.storage
       .from('memories')
-      .upload(filePath, file, {
-        contentType: file.type || undefined,
+      .upload(filePath, processedFile, {
+        contentType: processedFile.type || undefined,
         upsert: false,
       });
     if (error) throw new Error(error.message);
