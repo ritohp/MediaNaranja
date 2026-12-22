@@ -25,6 +25,10 @@ export interface AttributionSnapshot {
   wbraid: string | null;
   fbclid: string | null;
   ttclid: string | null;
+  ad_device: string | null;
+  matchtype: string | null;
+  network: string | null;
+  campaignid: string | null;
   referrer: string | null;
   landing_path: string;
   channel: AcquisitionChannel;
@@ -227,6 +231,10 @@ export const captureAttribution = (pathname: string, search: string): StoredAttr
       wbraid: getParam('wbraid'),
       fbclid: getParam('fbclid'),
       ttclid: getParam('ttclid'),
+      ad_device: getParam('device'),
+      matchtype: getParam('matchtype'),
+      network: getParam('network'),
+      campaignid: getParam('campaignid'),
       referrer: externalRef,
       landing_path: pathname,
       channel: 'Desconocido',
@@ -248,6 +256,7 @@ export const captureAttribution = (pathname: string, search: string): StoredAttr
       current.ttclid ||
       current.utm_source ||
       current.utm_campaign ||
+      current.campaignid ||
       current.referrer
     );
 

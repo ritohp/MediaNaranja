@@ -170,6 +170,12 @@ export default function AnalyticsTracker() {
     const channel = attr?.last_touch?.channel || 'Desconocido';
     const firstChannel = attr?.first_touch?.channel || channel;
     const campaign = attr?.last_touch?.utm_campaign || null;
+    const adMeta = {
+      ...(attr?.last_touch?.ad_device ? { ad_device: attr.last_touch.ad_device } : {}),
+      ...(attr?.last_touch?.matchtype ? { matchtype: attr.last_touch.matchtype } : {}),
+      ...(attr?.last_touch?.network ? { network: attr.last_touch.network } : {}),
+      ...(attr?.last_touch?.campaignid ? { campaignid: attr.last_touch.campaignid } : {}),
+    };
 
     const insertEvent = (event_type: string, event_details: Record<string, any> = {}, includeUa = false) => {
       try {
@@ -198,6 +204,7 @@ export default function AnalyticsTracker() {
         channel,
         first_channel: firstChannel,
         ...(campaign ? { campaign } : {}),
+        ...adMeta,
       },
       true
     );
