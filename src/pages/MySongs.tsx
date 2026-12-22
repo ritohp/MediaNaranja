@@ -186,7 +186,15 @@ export default function MySongs() {
               sessionStorage.removeItem('mn_pending_checkout');
 
               if (window.fbq) window.fbq('track', 'Purchase', { value: 399.00, currency: 'MXN' });
-              if (window.dataLayer) window.dataLayer.push({ event: 'purchase', value: 399.00, currency: 'MXN', item_id: 'loveflix-navidad' });
+              if (window.dataLayer) window.dataLayer.push({ event: 'purchase', value: 399.00, currency: 'MXN', item_id: 'loveflix-navidad', transaction_id: mem.id });
+              if (window.gtag) {
+                window.gtag('event', 'conversion', {
+                  send_to: 'AW-18649480624/OrbJCJbx6NEdELD74bxF',
+                  value: 399.0,
+                  currency: 'MXN',
+                  transaction_id: mem.id,
+                });
+              }
               if (window.ttq) {
                 window.ttq.track('Purchase', { content_type: 'product', content_id: 'loveflix-navidad', value: 399.00, currency: 'MXN' });
                 window.ttq.track('CompletePayment', { content_type: 'product', content_id: 'loveflix-navidad', value: 399.00, currency: 'MXN' });
@@ -216,7 +224,15 @@ export default function MySongs() {
               sessionStorage.removeItem('mn_pending_checkout');
 
               if (window.fbq) window.fbq('track', 'Purchase', { value: 249.00, currency: 'MXN' });
-              if (window.dataLayer) window.dataLayer.push({ event: 'purchase', value: 249.00, currency: 'MXN', item_id: 'cancion-personalizada' });
+              if (window.dataLayer) window.dataLayer.push({ event: 'purchase', value: 249.00, currency: 'MXN', item_id: 'cancion-personalizada', transaction_id: songData.id });
+              if (window.gtag) {
+                window.gtag('event', 'conversion', {
+                  send_to: 'AW-18649480624/OrbJCJbx6NEdELD74bxF',
+                  value: 249.0,
+                  currency: 'MXN',
+                  transaction_id: songData.id,
+                });
+              }
               if (window.ttq) {
                 window.ttq.track('Purchase', { content_type: 'product', content_id: 'cancion-personalizada', value: 249.00, currency: 'MXN' });
                 window.ttq.track('CompletePayment', { content_type: 'product', content_id: 'cancion-personalizada', value: 249.00, currency: 'MXN' });
