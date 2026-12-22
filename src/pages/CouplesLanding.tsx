@@ -184,23 +184,21 @@ export default function CouplesLanding() {
               <strong className="text-amber-200">sobre con sello de cera, fotos, nota de voz y 3 vales</strong> en su celular y lámina PDF con QR.
             </p>
 
-            {/* VISUAL DEL REGALO FÍSICO + EXPERIENCIA EN EL CELULAR */}
-            <div className="max-w-[270px] sm:max-w-md mx-auto lg:mx-0">
-              <div className="relative rounded-3xl overflow-hidden border-2 border-amber-400/50 shadow-[0_22px_55px_-12px_rgba(245,158,11,0.35)] bg-zinc-950">
+            {/* VISUAL DEL REGALO FÍSICO + EXPERIENCIA EN EL CELULAR (4:3 SIN RECORTES) */}
+            <div className="w-full max-w-md mx-auto lg:mx-0">
+              <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-amber-400/55 shadow-[0_22px_55px_-12px_rgba(245,158,11,0.35)] bg-zinc-950">
                 <img
-                  src="/loveflix-navidad-hero.jpg"
-                  alt="Lámina navideña Loveflix enmarcada y experiencia interactiva en el celular al escanear el código QR"
-                  className="w-full h-auto max-h-[190px] sm:max-h-[420px] object-cover object-center"
+                  src="/loveflix-navidad-hero.jpg?v=2"
+                  alt="Cuadro navideño Loveflix impreso con código QR y celular reproduciendo la canción personalizada"
+                  className="w-full aspect-[4/3] object-cover object-center block"
                   loading="eager"
                   fetchPriority="high"
                   decoding="async"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 py-2 text-left">
-                  <p className="text-[10.5px] sm:text-xs font-bold text-amber-200 drop-shadow">
-                    ✨ Lámina PDF lista para imprimir + experiencia Loveflix en su celular
-                  </p>
-                </div>
               </div>
+              <p className="text-[11px] sm:text-xs font-semibold text-amber-200/90 mt-1.5 text-center lg:text-left">
+                ✨ Lámina PDF con QR lista para imprimir + experiencia Loveflix en su celular
+              </p>
             </div>
 
             {/* JERARQUÍA DUAL DE CTAs (PRINCIPAL + VER DEMO REAL EN VIVO) */}
