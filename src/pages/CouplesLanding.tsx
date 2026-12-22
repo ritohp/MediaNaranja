@@ -188,7 +188,7 @@ export default function CouplesLanding() {
             <div className="w-full max-w-md mx-auto lg:mx-0">
               <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-amber-400/55 shadow-[0_22px_55px_-12px_rgba(245,158,11,0.35)] bg-zinc-950">
                 <img
-                  src="/loveflix-navidad-hero.jpg?v=2"
+                  src="/loveflix-navidad-hero.jpg?v=3"
                   alt="Cuadro navideño Loveflix impreso con código QR y celular reproduciendo la canción personalizada"
                   className="w-full aspect-[4/3] object-cover object-center block"
                   loading="eager"
