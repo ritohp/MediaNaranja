@@ -12,6 +12,8 @@ declare global {
   interface Window {
     fbq?: any;
     ttq?: any;
+    gtag?: (...args: any[]) => void;
+    dataLayer?: any[];
   }
 }
 
@@ -365,8 +367,10 @@ export default function AnalyticsTracker() {
         if (lowerText.includes('registrar') || lowerText.includes('crear cuenta')) {
           if (window.fbq) window.fbq('track', 'CompleteRegistration');
           if (window.ttq) window.ttq.track('CompleteRegistration');
+          if (window.dataLayer) window.dataLayer.push({ event: 'sign_up', method: 'email_otp' });
         } else if (lowerText.includes('desbloquear') || lowerText.includes('comprar') || lowerText.includes('pagar')) {
           if (window.fbq) window.fbq('track', 'AddPaymentInfo');
+          if (window.dataLayer) window.dataLayer.push({ event: 'add_payment_info', value: 399, currency: 'MXN' });
           if (window.ttq) {
             window.ttq.track('AddToCart', {
               content_type: 'product',
@@ -382,6 +386,7 @@ export default function AnalyticsTracker() {
             });
           }
         } else if (lowerText.includes('crear') || lowerText.includes('empezar')) {
+          if (window.dataLayer) window.dataLayer.push({ event: 'add_to_cart', value: 399, currency: 'MXN', item_name: text });
           if (window.ttq) {
             window.ttq.track('AddToCart', {
               content_type: 'product',
@@ -393,6 +398,7 @@ export default function AnalyticsTracker() {
           }
         } else if (lowerText.includes('continuar') || lowerText.includes('siguiente') || lowerText.includes('generar') || lowerText.includes('componer')) {
           if (window.fbq) window.fbq('track', 'InitiateCheckout');
+          if (window.dataLayer) window.dataLayer.push({ event: 'begin_checkout', value: 399, currency: 'MXN' });
           if (window.ttq) {
             window.ttq.track('InitiateCheckout', {
               content_type: 'product',
