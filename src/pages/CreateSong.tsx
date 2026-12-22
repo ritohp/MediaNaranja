@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { generateLyrics, generateInterviewQuestions, cleanStylePrompt, generateDetailsPrompt, generateInfographicData } from '../services/ai';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
+import { trackFunnelEvent } from '../lib/tracking';
 import NaranjinCoach from '../components/NaranjinCoach';
 
 
@@ -399,6 +400,7 @@ INSTRUCCIONES:
         type: 'email',
       });
       if (error) throw error;
+      trackFunnelEvent('sign_up', { method: 'email_otp' }, { dedupeKey: 'sign_up_otp' });
       setShowLoginModal(false);
       setOtpSent(false);
       setOtpCode('');
@@ -463,6 +465,8 @@ INSTRUCCIONES:
       const prompt = buildPrompt(formData, interviewAnswers, fullContext);
       const generatedLyrics = await generateLyrics(prompt);
       setLyrics(generatedLyrics);
+      trackFunnelEvent('questionnaire_completed', { category: formData.category }, { dedupeKey: 'questionnaire_completed' });
+      trackFunnelEvent('lyrics_generated', { category: formData.category }, { dedupeKey: 'lyrics_generated' });
       
       // El borrador se mantiene en localStorage en el useEffect hasta confirmar la música
       setStep(2);
@@ -492,6 +496,7 @@ INSTRUCCIONES:
       const prompt = buildPrompt(formData, interviewAnswers, fullContext, feedback, lyrics);
       const generatedLyrics = await generateLyrics(prompt);
       setLyrics(generatedLyrics);
+      trackFunnelEvent('lyrics_edited', { category: formData.category }, { dedupeKey: `lyrics_edited:${Date.now()}` });
       setFeedback('');
     } catch (error: any) {
       console.error("Error rewriting lyrics:", error);
@@ -669,6 +674,7 @@ INSTRUCCIONES:
     }
 
     isSubmittingMusicRef.current = true;
+    trackFunnelEvent('music_generation_started', { category: formData.category }, { dedupeKey: `music_gen_start:${Math.floor(Date.now() / 60000)}` });
     setStep(3);
     setGenerationStatus('generating');
     window.scrollTo(0, 0);
@@ -776,6 +782,7 @@ INSTRUCCIONES:
                   setAudioUrl(song1.audioUrl);
                   setAudioUrl2(song2?.audioUrl || null);
                   setGenerationStatus('completed');
+                  trackFunnelEvent('music_generation_completed', { category: formData.category }, { dedupeKey: `music_done:${newSong.id}` });
                   if (formData.category !== 'papa' || biographyGeneratedRef.current) {
                     navigate(`/cancion/${newSong.id}`);
                   }

@@ -10,6 +10,7 @@ import jsPDF from 'jspdf';
 import { supabase } from '../lib/supabase';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
 import { getSongMasterUrl } from '../services/music';
+import { trackFunnelEvent } from '../lib/tracking';
 import { createDefaultVouchers } from '../config/loveflixThemes';
 import type { LoveflixTheme, LoveflixVoucher } from '../config/loveflixThemes';
 import SnowCanvas from '../components/SnowCanvas';
@@ -436,6 +437,7 @@ export default function PublicGiftPlayer() {
       }
       songAudioRef.current.play().catch(console.error);
       setIsPlayingSong(true);
+      trackFunnelEvent('song_played', { source: 'loveflix' }, { dedupeKey: `song_played:${memory?.id || 'mem'}` });
     }
   };
 
@@ -469,6 +471,7 @@ export default function PublicGiftPlayer() {
       songAudioRef.current.currentTime = 60;
       setIsPlayingSong(false);
       setShowUnlockModal(true);
+      trackFunnelEvent('song_preview_completed', { source: 'loveflix' }, { dedupeKey: `preview_done:${memory?.id || 'mem'}` });
       return;
     }
 
@@ -478,6 +481,7 @@ export default function PublicGiftPlayer() {
 
   const copyShareLink = () => {
     navigator.clipboard.writeText(window.location.href);
+    trackFunnelEvent('gift_shared', { method: 'copy_link' }, { dedupeKey: `share:${memory?.id || 'mem'}` });
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

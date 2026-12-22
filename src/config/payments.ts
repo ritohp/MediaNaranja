@@ -1,3 +1,5 @@
+import { trackFunnelEvent } from '../lib/tracking';
+
 /**
  * Configuración centralizada de enlaces de pago de Stripe para Media Naranja.
  */
@@ -62,6 +64,13 @@ export const recordPendingCheckout = (
     const serialized = JSON.stringify(payload);
     localStorage.setItem('mn_pending_checkout', serialized);
     sessionStorage.setItem('mn_pending_checkout', serialized);
+
+    const estValue = productType === 'loveflix_full' ? 399 : productType === 'loveflix_upgrade' ? 199 : 249;
+    trackFunnelEvent(
+      'begin_checkout',
+      { item_id: productType, value: estValue, currency: 'MXN' },
+      { dedupeKey: `begin_checkout:${productType}:${referenceId}` }
+    );
   } catch (e) {
     console.warn("Error storing pending checkout:", e);
   }

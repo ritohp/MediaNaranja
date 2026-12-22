@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { captureAttribution, trackFunnelEvent } from '../lib/tracking';
 
 const META_PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID;
 const TIKTOK_PIXEL_ID = import.meta.env.VITE_TIKTOK_PIXEL_ID;
@@ -84,8 +85,11 @@ const ensureAuthEmailCache = () => {
     supabase.auth.getSession().then(({ data }) => {
       cachedUserEmail = data?.session?.user?.email || null;
     }).catch(() => {});
-    supabase.auth.onAuthStateChange((_event, session) => {
+    supabase.auth.onAuthStateChange((event, session) => {
       cachedUserEmail = session?.user?.email || null;
+      if (event === 'SIGNED_IN' && session?.user) {
+        trackFunnelEvent('login', { method: 'auth_session' }, { dedupeKey: `login:${session.user.id}` });
+      }
     });
   } catch {}
 };
@@ -157,11 +161,15 @@ export default function AnalyticsTracker() {
     }
 
     const { os, browser, deviceType } = getDeviceInfo();
+    const attr = captureAttribution(location.pathname, location.search);
     const referrer = document.referrer || 'Direct';
     const fullPath = location.pathname + location.search;
     const mountedAt = Date.now();
     const initialVisibility = typeof document !== 'undefined' ? document.visibilityState : 'unknown';
     const viewport = typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : 'unknown';
+    const channel = attr?.last_touch?.channel || 'Desconocido';
+    const firstChannel = attr?.first_touch?.channel || channel;
+    const campaign = attr?.last_touch?.utm_campaign || null;
 
     const insertEvent = (event_type: string, event_details: Record<string, any> = {}, includeUa = false) => {
       try {
@@ -181,12 +189,28 @@ export default function AnalyticsTracker() {
       } catch {}
     };
 
-    // 1. Pageview inmediato con estado de visibilidad y dimensiones reales del viewport
+    // 1. Pageview inmediato con atribución persistida, visibilidad y viewport real
     insertEvent(
       'pageview',
-      { visibility: initialVisibility, viewport },
+      {
+        visibility: initialVisibility,
+        viewport,
+        channel,
+        first_channel: firstChannel,
+        ...(campaign ? { campaign } : {}),
+      },
       true
     );
+
+    // Eventos estructurados de embudo por ruta (sin PII y deduplicados)
+    trackFunnelEvent('page_view', { page_path: location.pathname }, { dedupeKey: `pv:${location.pathname}`, skipInternalDb: true });
+    if (location.pathname === '/' || location.pathname.startsWith('/parejas') || location.pathname.startsWith('/regalo-papa')) {
+      trackFunnelEvent('landing_view', { page_path: location.pathname }, { dedupeKey: `landing:${location.pathname}` });
+    } else if (location.pathname.startsWith('/crear-cancion')) {
+      trackFunnelEvent('start_creation', { page_path: location.pathname }, { dedupeKey: 'start_creation' });
+    } else if (location.pathname.startsWith('/escuchar/') && location.search.includes('preview_demo=1')) {
+      trackFunnelEvent('view_demo', { page_path: location.pathname }, { dedupeKey: `view_demo:${location.pathname}` });
+    }
 
     try {
       if (window.fbq) {

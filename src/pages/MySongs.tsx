@@ -4,6 +4,7 @@ import { Music, Calendar, Clock, Play, Download, ExternalLink, Heart, ChevronRig
 import { Link } from 'react-router-dom';
 import { getStripeCheckoutUrl, recordPendingCheckout } from '../config/payments';
 import { getSongMasterUrl } from '../services/music';
+import { trackVerifiedPurchase, trackFunnelEvent } from '../lib/tracking';
 
 
 interface Song {
@@ -136,12 +137,24 @@ export default function MySongs() {
       setUser(session?.user ?? null);
       if (session?.user) {
         fetchSongs(session.user.id);
+        // Recuperación asíncrona: si el comprador cerró Stripe y volvió después, reclamar 1 sola vez su conversión confirmada
+        supabase
+          .rpc('claim_verified_purchase_conversion', { p_reference_id: null })
+          .then(({ data: tx }) => {
+            if (tx?.claimed && tx?.transaction_id) {
+              trackVerifiedPurchase(tx);
+            }
+          })
+          .catch(() => {});
       } else {
         setLoading(false);
       }
     });
 
     const params = new URLSearchParams(window.location.search);
+    if (params.get('canceled') === 'true' || params.get('payment_failed') === 'true') {
+      trackFunnelEvent('payment_failed', { reason: params.get('canceled') === 'true' ? 'canceled' : 'failed' }, { dedupeKey: 'payment_failed_url' });
+    }
     let refId = params.get('client_reference_id');
     const sessionId = params.get('session_id');
 
@@ -185,20 +198,13 @@ export default function MySongs() {
               localStorage.removeItem('mn_pending_checkout');
               sessionStorage.removeItem('mn_pending_checkout');
 
-              if (window.fbq) window.fbq('track', 'Purchase', { value: 399.00, currency: 'MXN' });
-              if (window.dataLayer) window.dataLayer.push({ event: 'purchase', value: 399.00, currency: 'MXN', item_id: 'loveflix-navidad', transaction_id: mem.id });
-              if (window.gtag) {
-                window.gtag('event', 'conversion', {
-                  send_to: 'AW-18649480624/OrbJCJbx6NEdELD74bxF',
-                  value: 399.0,
-                  currency: 'MXN',
-                  transaction_id: mem.id,
-                });
-              }
-              if (window.ttq) {
-                window.ttq.track('Purchase', { content_type: 'product', content_id: 'loveflix-navidad', value: 399.00, currency: 'MXN' });
-                window.ttq.track('CompletePayment', { content_type: 'product', content_id: 'loveflix-navidad', value: 399.00, currency: 'MXN' });
-              }
+              // Reclamar conversión verificada desde servidor (importe real MXN + transaction_id único + 0 duplicados)
+              try {
+                const { data: tx } = await supabase.rpc('claim_verified_purchase_conversion', { p_reference_id: mem.id });
+                if (tx?.claimed && tx?.transaction_id) {
+                  trackVerifiedPurchase(tx);
+                }
+              } catch {}
 
               setTimeout(() => {
                 window.location.href = `/escuchar/${mem.id}`;
@@ -223,20 +229,13 @@ export default function MySongs() {
               localStorage.removeItem('mn_pending_checkout');
               sessionStorage.removeItem('mn_pending_checkout');
 
-              if (window.fbq) window.fbq('track', 'Purchase', { value: 249.00, currency: 'MXN' });
-              if (window.dataLayer) window.dataLayer.push({ event: 'purchase', value: 249.00, currency: 'MXN', item_id: 'cancion-personalizada', transaction_id: songData.id });
-              if (window.gtag) {
-                window.gtag('event', 'conversion', {
-                  send_to: 'AW-18649480624/OrbJCJbx6NEdELD74bxF',
-                  value: 249.0,
-                  currency: 'MXN',
-                  transaction_id: songData.id,
-                });
-              }
-              if (window.ttq) {
-                window.ttq.track('Purchase', { content_type: 'product', content_id: 'cancion-personalizada', value: 249.00, currency: 'MXN' });
-                window.ttq.track('CompletePayment', { content_type: 'product', content_id: 'cancion-personalizada', value: 249.00, currency: 'MXN' });
-              }
+              // Reclamar conversión verificada desde servidor (importe real MXN + transaction_id único + 0 duplicados)
+              try {
+                const { data: tx } = await supabase.rpc('claim_verified_purchase_conversion', { p_reference_id: songData.id });
+                if (tx?.claimed && tx?.transaction_id) {
+                  trackVerifiedPurchase(tx);
+                }
+              } catch {}
 
               // Si tiene un recuerdo asociado a esta canción, llevarlo a la experiencia Loveflix
               const { data: assocMem } = await supabase

@@ -97,6 +97,10 @@ export default function AdminDashboard() {
   const [userFilter, setUserFilter] = useState<'all' | 'unconfirmed' | 'paid' | 'feedback'>('all');
   const [userDateFilter, setUserDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all');
   const [trafficDateFilter, setTrafficDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all');
+  const [trafficChannelFilter, setTrafficChannelFilter] = useState<string>('all');
+  const [trafficDeviceFilter, setTrafficDeviceFilter] = useState<'all' | 'Mobile' | 'Desktop'>('all');
+  const [trafficCampaignFilter, setTrafficCampaignFilter] = useState<string>('all');
+  const [trafficStageFilter, setTrafficStageFilter] = useState<'all' | 'engaged' | 'creating' | 'checkout' | 'purchased'>('all');
   const [unlockFilter, setUnlockFilter] = useState<'pending' | 'all'>('pending');
   const [loveflixFilter, setLoveflixFilter] = useState<'all' | 'paid' | 'pending' | 'christmas'>('all');
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
@@ -336,41 +340,66 @@ export default function AdminDashboard() {
       .slice(0, 12);
     const maxClicks = Math.max(...clickHeatmap.map((c) => c.count), 1);
 
-    // Helper para clasificar origen de tráfico de un evento
-    const detectTrafficSource = (rawPath: string, rawRef: string) => {
+    // Helper preciso para clasificar origen de tráfico (sin asumir pago sin señales)
+    const detectTrafficSource = (rawPath: string, rawRef: string, storedChannel?: string) => {
+      if (storedChannel && storedChannel !== 'Desconocido') return storedChannel;
       const path = (rawPath || '').toLowerCase();
       const ref = (rawRef || '').toLowerCase();
-      if (path.includes('fbclid') || path.includes('utm_source=fb') || path.includes('facebook') || ref.includes('facebook') || ref.includes('fb.com') || ref.includes('lm.facebook')) {
-        return 'Facebook / Meta';
+      const isPaidUtm = /utm_medium=(cpc|ppc|paid|ads|paid_social|paid_search)/.test(path);
+
+      if (path.includes('gclid=') || path.includes('gbraid=') || path.includes('wbraid=') || (path.includes('utm_source=google') && isPaidUtm)) {
+        return 'Google Ads';
       }
-      if (path.includes('instagram') || ref.includes('instagram') || ref.includes('l.instagram')) {
-        return 'Instagram';
+      if (path.includes('ttclid=') || (path.includes('utm_source=tiktok') && isPaidUtm)) {
+        return 'TikTok Ads';
       }
-      if (path.includes('ttclid') || path.includes('tiktok') || ref.includes('tiktok')) {
-        return 'TikTok';
+      if ((path.includes('utm_source=instagram') || path.includes('utm_source=ig')) && (isPaidUtm || path.includes('fbclid='))) {
+        return 'Instagram Ads';
       }
-      if (ref.includes('whatsapp') || ref.includes('wa.me') || path.includes('whatsapp')) {
-        return 'WhatsApp';
+      if (path.includes('fbclid=') && ref.includes('instagram')) {
+        return 'Instagram Ads';
       }
-      if (ref.includes('google') || path.includes('gclid')) {
-        return 'Google';
+      if (path.includes('fbclid=') || ((path.includes('utm_source=fb') || path.includes('utm_source=facebook') || path.includes('utm_source=meta')) && isPaidUtm)) {
+        return 'Facebook Ads';
+      }
+      if (ref.includes('google.')) {
+        return 'Google Orgánico';
+      }
+      if (ref.includes('facebook') || ref.includes('fb.com') || ref.includes('instagram') || ref.includes('tiktok') || ref.includes('whatsapp') || ref.includes('wa.me')) {
+        return 'Redes Sociales Orgánicas';
       }
       if (ref && ref !== 'direct' && !ref.includes('medianaranja.mx')) {
-        return 'Otro enlace';
+        return 'Referencia Externa';
       }
-      return 'Directo';
+      if (!ref || ref === 'direct') {
+        return 'Tráfico Directo';
+      }
+      return 'Desconocido';
     };
 
-    // 3. Traffic Sources (UTM + Referrer)
+    // 3. Traffic Sources (UTM + Click IDs + Referrer)
     const sourceMap = new Map<string, Set<string>>();
     pageviews.forEach((r) => {
-      const src = detectTrafficSource(r.path, r.referrer);
+      const src = detectTrafficSource(r.path, r.referrer, r.event_details?.channel);
       if (!sourceMap.has(src)) sourceMap.set(src, new Set());
       sourceMap.get(src)!.add(r.visitor_id);
     });
     const sources = Array.from(sourceMap.entries())
       .map(([name, set]) => ({ name, visitors: set.size }))
       .sort((a, b) => b.visitors - a.visitors);
+
+    // Eventos estructurados del embudo (Fase 4)
+    const funnelRows = filteredRows.filter((r) => r.event_type === 'funnel');
+    const countFunnelVisitors = (evName: string) =>
+      new Set(funnelRows.filter((r) => r.event_details?.funnel_event === evName).map((r) => r.visitor_id)).size;
+    const funnelMetrics = {
+      lyricsGenerated: countFunnelVisitors('lyrics_generated'),
+      musicStarted: countFunnelVisitors('music_generation_started'),
+      songPlayed: countFunnelVisitors('song_played'),
+      beginCheckout: countFunnelVisitors('begin_checkout'),
+      purchased: countFunnelVisitors('purchase'),
+      giftCreated: countFunnelVisitors('gift_created'),
+    };
 
     // 4. OS breakdown
     const osMap = new Map<string, Set<string>>();
@@ -428,9 +457,12 @@ export default function AdminDashboard() {
       }
 
       // Prefer non-Direct source if detected on any event of this visitor
-      const evSource = detectTrafficSource(r.path, r.referrer);
-      if (evSource !== 'Directo' && person.source === 'Directo') {
+      const evSource = detectTrafficSource(r.path, r.referrer, r.event_details?.channel);
+      if (evSource !== 'Tráfico Directo' && evSource !== 'Desconocido' && (person.source === 'Directo' || person.source === 'Tráfico Directo')) {
         person.source = evSource;
+      }
+      if (!person.campaign && r.event_details?.campaign) {
+        person.campaign = String(r.event_details.campaign);
       }
       if (!person.campaign && typeof r.path === 'string' && r.path.includes('utm_campaign=')) {
         try {
@@ -479,7 +511,7 @@ export default function AdminDashboard() {
     });
 
     const fiveMinAgo = Date.now() - 5 * 60 * 1000;
-    const recentSessions = Array.from(personMap.values())
+    const allSessions = Array.from(personMap.values())
       .map((p) => {
         const lastMs = p.lastAt ? new Date(p.lastAt).getTime() : 0;
         const firstMs = p.firstAt ? new Date(p.firstAt).getTime() : lastMs;
@@ -519,18 +551,43 @@ export default function AdminDashboard() {
           statusClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
         }
 
+        const eventPaths = p.events.map((e: any) => e.path || '');
+        const hasCreating = eventPaths.some((pt: string) => pt.startsWith('/crear-cancion'));
+        const hasCheckout = p.events.some((e: any) => e.type === 'funnel' && e.text === 'begin_checkout');
+        const hasPurchased = p.events.some((e: any) => e.type === 'funnel' && e.text === 'purchase');
+
         return {
           ...p,
+          source: p.source === 'Directo' ? 'Tráfico Directo' : p.source,
           visitCount: Math.max(p.sessionIds.size, 1),
           isOnline: lastMs >= fiveMinAgo,
           durationLabel,
           statusLabel,
           statusClass,
+          hasCreating,
+          hasCheckout,
+          hasPurchased,
         };
-      })
-      .slice(0, 30);
+      });
 
-    const onlineNowCount = recentSessions.filter((s) => s.isOnline).length;
+    const availableCampaigns = Array.from(
+      new Set(allSessions.map((s) => s.campaign).filter(Boolean))
+    ) as string[];
+
+    const recentSessions = allSessions
+      .filter((s) => {
+        if (trafficChannelFilter !== 'all' && s.source !== trafficChannelFilter) return false;
+        if (trafficDeviceFilter !== 'all' && !s.device.startsWith(trafficDeviceFilter)) return false;
+        if (trafficCampaignFilter !== 'all' && s.campaign !== trafficCampaignFilter) return false;
+        if (trafficStageFilter === 'engaged' && !(s.clicksList.length > 0 || s.maxScroll >= 10 || s.hasSecondSignal)) return false;
+        if (trafficStageFilter === 'creating' && !s.hasCreating) return false;
+        if (trafficStageFilter === 'checkout' && !s.hasCheckout) return false;
+        if (trafficStageFilter === 'purchased' && !s.hasPurchased) return false;
+        return true;
+      })
+      .slice(0, 40);
+
+    const onlineNowCount = allSessions.filter((s) => s.isOnline).length;
 
     return {
       uniqueVisitors,
@@ -539,6 +596,8 @@ export default function AdminDashboard() {
       mobilePct,
       funnelStages,
       topFunnelMax,
+      funnelMetrics,
+      availableCampaigns,
       scrollMilestones,
       scrollScopeLabel,
       scrollBaseVisitors,
@@ -550,7 +609,7 @@ export default function AdminDashboard() {
       recentSessions,
       onlineNowCount,
     };
-  }, [analyticsRows, trafficDateFilter]);
+  }, [analyticsRows, trafficDateFilter, trafficChannelFilter, trafficDeviceFilter, trafficCampaignFilter, trafficStageFilter]);
 
   // Actions
   const handlePlaySong = async (song: any) => {
@@ -1124,6 +1183,58 @@ export default function AdminDashboard() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Filtros Avanzados: Plataforma, Dispositivo, Campaña y Etapa */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <select
+                value={trafficChannelFilter}
+                onChange={(e) => setTrafficChannelFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 font-semibold outline-none"
+              >
+                <option value="all">🌐 Todos los canales</option>
+                <option value="Google Ads">Google Ads</option>
+                <option value="Google Orgánico">Google Orgánico</option>
+                <option value="Facebook Ads">Facebook Ads</option>
+                <option value="Instagram Ads">Instagram Ads</option>
+                <option value="TikTok Ads">TikTok Ads</option>
+                <option value="Redes Sociales Orgánicas">Redes Orgánicas</option>
+                <option value="Tráfico Directo">Tráfico Directo</option>
+                <option value="Referencia Externa">Referencia Externa</option>
+              </select>
+
+              <select
+                value={trafficDeviceFilter}
+                onChange={(e) => setTrafficDeviceFilter(e.target.value as any)}
+                className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 font-semibold outline-none"
+              >
+                <option value="all">📱 Todos los dispositivos</option>
+                <option value="Mobile">Solo Móvil</option>
+                <option value="Desktop">Solo Escritorio</option>
+              </select>
+
+              <select
+                value={trafficCampaignFilter}
+                onChange={(e) => setTrafficCampaignFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 font-semibold outline-none"
+              >
+                <option value="all">🎯 Todas las campañas</option>
+                {trafficInsights.availableCampaigns.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              <select
+                value={trafficStageFilter}
+                onChange={(e) => setTrafficStageFilter(e.target.value as any)}
+                className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 font-semibold outline-none"
+              >
+                <option value="all">📍 Todas las etapas</option>
+                <option value="engaged">Con interacción / lectura</option>
+                <option value="creating">Inició creación</option>
+                <option value="checkout">Inició pago</option>
+                <option value="purchased">Compra confirmada</option>
+              </select>
             </div>
 
             {/* KPIs de Tráfico */}

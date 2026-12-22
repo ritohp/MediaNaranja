@@ -9,6 +9,7 @@ import { toJpeg, toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '../lib/supabase';
+import { trackFunnelEvent } from '../lib/tracking';
 import VoiceRecorder from '../components/VoiceRecorder';
 import {
   VOUCHER_PRESETS,
@@ -479,6 +480,7 @@ export default function MemoryCustomizer() {
       }
 
       setSaveSuccess(true);
+      trackFunnelEvent('gift_created', { theme, product_type: productType }, { dedupeKey: `gift_created:${targetId}` });
       alert("¡Diseño guardado con éxito! Tu pedido ha sido registrado.");
       navigate('/mis-recuerdos');
 
