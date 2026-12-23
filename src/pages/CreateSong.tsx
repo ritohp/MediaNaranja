@@ -33,8 +33,15 @@ export default function CreateSong() {
     (draftData.lyrics && draftData.lyrics.trim() !== '')
   ));
 
-  const [step, setStep] = useState(draftData?.step || 1); 
+  const isRecoverMode = new URLSearchParams(window.location.search).get('recuperar') === '1';
+
+  const [step, setStep] = useState(() => {
+    if (isRecoverMode && draftData?.lyrics && draftData.lyrics.trim() !== '') return 2;
+    return draftData?.step || 1;
+  }); 
   const [lyrics, setLyrics] = useState(draftData?.lyrics || '');
+  const [autoGenerateAfterAuth, setAutoGenerateAfterAuth] = useState(false);
+  const draftSyncedRef = useRef(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [currentSongId, setCurrentSongId] = useState<string | null>(draftData?.currentSongId || null);
@@ -212,6 +219,89 @@ export default function CreateSong() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Respaldar letra en Supabase como borrador seguro ('lyrics_ready') apenas exista sesión
+  const saveLyricsDraftToServer = async (activeUser: SupabaseUser, lyricsText: string) => {
+    if (!lyricsText.trim()) return;
+    try {
+      const draftPayload = {
+        user_id: activeUser.id,
+        title: formData.category === 'hijo'
+          ? (formData.childName || 'Borrador de Canción')
+          : (formData.nombreDestinatario || formData.childName || 'Borrador de Canción'),
+        lyrics: lyricsText,
+        status: 'lyrics_ready',
+        form_data: {
+          ...formData,
+          initialContext,
+          interviewAnswers,
+          aiQuestions,
+          landing_flow: landingFlow
+        }
+      };
+
+      if (currentSongId) {
+        await supabase
+          .from('mn_songs')
+          .update({ lyrics: lyricsText, form_data: draftPayload.form_data })
+          .eq('id', currentSongId)
+          .eq('status', 'lyrics_ready');
+      } else {
+        const { data } = await supabase
+          .from('mn_songs')
+          .insert([draftPayload])
+          .select('id')
+          .single();
+        if (data?.id) {
+          setCurrentSongId(data.id);
+        }
+      }
+    } catch (err) {
+      console.warn('No se pudo respaldar el borrador de letra en servidor:', err);
+    }
+  };
+
+  // Si entra con ?recuperar=1 y localStorage está vacío, intentar recuperar la última letra guardada en servidor
+  useEffect(() => {
+    if (!isRecoverMode || !user || lyrics.trim() !== '') return;
+    let cancelled = false;
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    supabase
+      .from('mn_songs')
+      .select('id, lyrics, form_data')
+      .eq('user_id', user.id)
+      .eq('status', 'lyrics_ready')
+      .gte('created_at', sevenDaysAgo)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled || !data?.lyrics) return;
+        setLyrics(data.lyrics);
+        setCurrentSongId(data.id);
+        if (data.form_data && typeof data.form_data === 'object') {
+          setFormData((prev: any) => ({ ...prev, ...data.form_data }));
+          if (data.form_data.initialContext) setInitialContext(data.form_data.initialContext);
+          if (data.form_data.interviewAnswers) setInterviewAnswers(data.form_data.interviewAnswers);
+          if (data.form_data.aiQuestions) setAiQuestions(data.form_data.aiQuestions);
+        }
+        setStep(2);
+      });
+    return () => { cancelled = true; };
+  }, [isRecoverMode, user]);
+
+  // Al iniciar sesión con una letra ya lista: respaldar en Supabase y arrancar generación automáticamente si venía de "¡COMPLETAR CANCIÓN!"
+  useEffect(() => {
+    if (!user || !lyrics.trim()) return;
+    if (!currentSongId && !draftSyncedRef.current) {
+      draftSyncedRef.current = true;
+      saveLyricsDraftToServer(user, lyrics);
+    }
+    if (autoGenerateAfterAuth && tokens !== null && !showLoginModal && !isSubmittingMusicRef.current) {
+      setAutoGenerateAfterAuth(false);
+      handleConfirmLyrics();
+    }
+  }, [user, tokens, showLoginModal, autoGenerateAfterAuth, lyrics]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -469,6 +559,10 @@ INSTRUCCIONES:
       trackFunnelEvent('lyrics_generated', { category: formData.category }, { dedupeKey: 'lyrics_generated' });
       
       // El borrador se mantiene en localStorage en el useEffect hasta confirmar la música
+      if (user) {
+        draftSyncedRef.current = true;
+        saveLyricsDraftToServer(user, generatedLyrics);
+      }
       setStep(2);
       window.scrollTo(0, 0);
     } catch (error: any) {
@@ -496,6 +590,9 @@ INSTRUCCIONES:
       const prompt = buildPrompt(formData, interviewAnswers, fullContext, feedback, lyrics);
       const generatedLyrics = await generateLyrics(prompt);
       setLyrics(generatedLyrics);
+      if (user) {
+        saveLyricsDraftToServer(user, generatedLyrics);
+      }
       trackFunnelEvent('lyrics_edited', { category: formData.category }, { dedupeKey: `lyrics_edited:${Date.now()}` });
       setFeedback('');
     } catch (error: any) {
@@ -664,6 +761,7 @@ INSTRUCCIONES:
   const handleConfirmLyrics = async () => {
     if (isSubmittingMusicRef.current) return;
     if (!user) {
+      setAutoGenerateAfterAuth(true);
       setShowLoginModal(true);
       return;
     }
