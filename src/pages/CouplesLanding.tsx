@@ -20,8 +20,7 @@ import {
 } from 'lucide-react';
 import SnowCanvas from '../components/SnowCanvas';
 
-const REAL_DEMO_AUDIO_URL =
-  'https://hkakmdpqbbsstacpgpqe.supabase.co/storage/v1/object/public/demos/songs/8d8ff69f-08a9-4625-869c-61b66e16b56b_v1_1796178757215.mp3';
+const REAL_DEMO_AUDIO_URL = '/demo-parejas.mp3';
 
 export default function CouplesLanding() {
   const navigate = useNavigate();
@@ -101,7 +100,7 @@ export default function CouplesLanding() {
       <audio
         ref={demoAudioRef}
         src={audioSrc}
-        preload="metadata"
+        preload="none"
         playsInline
         onTimeUpdate={() => {
           const a = demoAudioRef.current;
